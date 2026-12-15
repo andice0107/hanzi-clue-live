@@ -30,6 +30,7 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
     <div class="tb-group">
       ${B('prev', '◀ 上一題', { dis: !c || !(c.idx > 0) })}
       ${B('next', c && c.idx + 1 >= c.total ? '🏁 看成績' : '下一題 ▶', { dis: !has, cls: 'primary' })}
+      ${B('defer', '↪ 跳過', { dis: !ans || c.idx + 1 >= c.total, title: '這題先放到最後面，學生寫到一半的會保留，輪到時接著寫' })}
     </div>
     <div class="tb-group">
       ${B('open', open ? '⏸ 暫停作答' : paused ? '▶ 繼續作答' : '▶ 開放作答', { dis: !ans, cls: open ? 'warn' : 'primary' })}

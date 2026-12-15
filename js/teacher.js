@@ -15,7 +15,7 @@ const cmd = (a, v = null) => S.db.set(`rooms/${troom}/cmd`, { a, v, at: S.db.now
 function render() {
   app.className = 't-app';
   const c = S.cur;
-  app.innerHTML = `<header class="b-top"><b class="title">🔑 老師手持</b><span class="prog">${c?.no ? `第 ${c.no} / ${c.total} 題` : ''}</span>
+  app.innerHTML = `<header class="b-top"><b class="title">🔑 老師手持</b><span class="prog">${c?.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（剛才跳過的）" : ""}` : ''}</span>
     <span id="tTimer" class="b-timer"></span><span class="spacer"></span><span class="muted">學生 ${Object.keys(S.students).length} 人・認證碼 ${esc(S.code || '')}</span></header>
     <div id="tools">${toolbarHtml(c, { board: false, local: { moreOpen: S.moreOpen, sound: S.meta.sound, themeName: THEMES[S.meta.theme] || '' } })}</div>
     <section id="next" class="t-next"></section>

@@ -329,7 +329,7 @@ async function goTo(idx, { review = false } = {}) {
   const p = S.plan[idx], b = S.built[p.key];
   const R = `rooms/${S.room}`;
   const done = review || (await S.db.get(`${R}/done/${p.key}`));
-  const base = { idx, no: idx + 1, total: S.plan.length, key: p.key, q: publicQuestion(p.q), clue: b.pub, zy: S.cur?.zy ?? S.set.zy, mean: S.cur?.mean ?? S.set.mean, penAll: S.cur?.penAll ?? true, show: null };
+  const base = { idx, no: idx + 1, total: S.plan.length, key: p.key, q: publicQuestion(p.q), clue: b.pub, zy: S.cur?.zy ?? S.set.zy, mean: S.cur?.mean ?? S.set.mean, penAll: S.cur?.penAll ?? true, show: null, back: !!S.deferred?.has(p.key) };
   S.masked = true; S.unmasked = new Set();
   if (!S.given.has(p.key)) { S.given.add(p.key); publishPlan(); }
   watchKey(p.key);
@@ -354,6 +354,16 @@ async function exec(a, v, fromRemote = false) {
       if (c.phase === 'answering') await S.db.set(`${R}/done/${c.key}`, true);
       if (c.idx + 1 >= S.plan.length) return finish();
       return goTo((c.idx ?? -1) + 1);
+    }
+    case 'defer': {
+      // 先跳過這題：移到最後面，學生已經寫的保留，輪到它時接著作答
+      if (c.phase !== 'answering' || c.idx == null || c.idx + 1 >= S.plan.length) return;
+      const [p] = S.plan.splice(c.idx, 1);
+      S.plan.push(p);
+      S.given.delete(p.key);
+      S.deferred = S.deferred || new Set(); S.deferred.add(p.key);
+      await publishPlan();
+      return goTo(c.idx);
     }
     case 'prev': return goTo(c.idx - 1, { review: false });
     case 'goto': return goTo(Number(v));
@@ -448,7 +458,7 @@ function renderTop() {
   const n = Object.keys(S.students).length, on = Object.values(S.students).filter(s => s.online !== false).length;
   el.innerHTML = `<b class="title">部件線索同步書寫</b>
     <span class="badge type-badge">${c.clue ? `${CLUES[c.clue.kind === 'pick' ? 'pick' : c.clue.kind].icon} ${CLUES[c.clue.kind].label}` : '準備中'}</span>
-    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題` : `共 ${S.plan.length} 題`}</span>
+    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（剛才跳過的）" : ""}` : `共 ${S.plan.length} 題`}</span>
     <span id="bTimer" class="b-timer"></span><span class="spacer"></span>
     <span class="muted">學生 ${on}/${n} 人${c.phase === 'answering' ? `・<b class="conf-count">已確認 ${Object.keys(S.confirm || {}).filter(k => S.students[k]).length}/${n}</b>` : ''}</span>
     ${c.show ? '<button data-a="unshow" class="warn">📺 投影中：停止投影</button>' : ''}
