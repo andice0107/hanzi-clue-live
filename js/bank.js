@@ -58,6 +58,7 @@ function normItem(r, i, errors, warns, tag) {
   const chars = splitText(text);
   const targets = [...new Set(chars.filter(x => x.target).map(x => x.c))];
   if (!targets.length) { errors.push(`${where}：題幹裡沒有用［］框出目標字`); return null; }
+  if (targets.length > 3) { errors.push(`${where}：一題最多寫 3 個字（這題框了 ${targets.length} 個），請拆成兩題`); return null; }
   // 注音：每個國字一個
   const hanCount = chars.filter(x => HAN_RE.test(x.c)).length;
   const zyList = String(r.zhuyin ?? r.注音 ?? '').trim().split(/\s+/).filter(Boolean);
