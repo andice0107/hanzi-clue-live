@@ -1,6 +1,6 @@
 // 大屏＝完整的老師操作台（公布答案前不會出現答案和選項來源）
 import { openDb } from './db.js';
-import { $, $$, esc, randomString, shuffle, sha256, showModal } from './util.js';
+import { $, $$, esc, randomString, shuffle, sha256, showModal, fitStem } from './util.js';
 import { applyTheme, THEMES } from './theme.js';
 import { CLUES, STEMS, normalizeBank, readBankFile, stemHtml, stemSpeech, publicQuestion, numMark } from './bank.js';
 import { loadPartsMap, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
@@ -493,6 +493,7 @@ function renderStage() {
   const stemLen = String(p.q.text || '').replace(/[［］]/g, '').length;
   el.innerHTML = `<div class="stage-stem ${c.zy === false ? 'nozy' : ''} ${stemLen > 15 ? 'long' : stemLen > 8 ? 'mid' : ''} ${(c.clue?.cards?.length || 0) > 8 ? 'many' : ''}">${stemHtml(p.q, { revealed })}</div>
     <div class="stage-body">${revealed ? `<div class="ani-box" id="bAni"></div><div class="wrong-box" id="wrongBox"></div>` : `<div class="stage-clue">${clueBoardHtml(c)}</div>`}</div>`;
+  fitStem($('.stage-stem .stem'));
   if (revealed) {
     S.ani = strokeAnimation($('#bAni'), c.reveal.strokes || []);
     renderWrong();
@@ -737,4 +738,4 @@ async function init() {
 }
 init();
 
-window.addEventListener('resize', () => fitRows($('#tools .toolbar'), 2));
+window.addEventListener('resize', () => { fitRows($('#tools .toolbar'), 2); fitStem($('.stage-stem .stem')); });

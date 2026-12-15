@@ -77,6 +77,7 @@ function normItem(r, i, errors, warns, tag) {
   if (stem === 'word' && (words.length < 2 || words.length > 3 || words.some(n => n < 2 || n > 4))) warns.push(`${where}：語詞題幹要 2～3 個語詞、每個 2～4 個字`);
   if (stem === 'short' && hanCount > 15) warns.push(`${where}：短句超過 15 個字`);
   if (stem === 'long' && hanCount > 30) warns.push(`${where}：長句超過 30 個字`);
+  if (stem !== 'word' && (text.match(/［/g) || []).length > 2) warns.push(`${where}：句子裡含目標字的語詞最多 2 個（這題框了 ${(text.match(/［/g) || []).length} 個），建議拆成兩題`);
   if (stem === 'word') for (const w of text.split(/[、，,]/)) if (!targets.every(t => w.includes(t))) { warns.push(`${where}：每個語詞都要有同一個目標字`); break; }
   // 選字的候選：可以是陣列（單一目標字）或 {目標字: 陣列}
   let options = {};

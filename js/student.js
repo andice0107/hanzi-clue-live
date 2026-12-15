@@ -1,5 +1,5 @@
 import { openDb } from './db.js';
-import { $, esc, sha256, ID_PATTERN, stripNonAlnum } from './util.js';
+import { $, esc, sha256, ID_PATTERN, stripNonAlnum, fitStem } from './util.js';
 import { buildCells, cellData, paintInkThumb } from './ink.js';
 import { applyTheme } from './theme.js';
 import { stemHtml, fromPublic, numMark, zv } from './bank.js';
@@ -135,6 +135,7 @@ async function renderAnswer() {
     </section>
     <div id="lockMsg" class="pen-off hidden"></div>
     <footer class="s-actions"><span id="confState" class="send-state"></span><b id="clueDone" class="clue-done-note hidden"></b><span class="spacer"></span><button id="confirmBtn" class="primary big">✅ 確認（我答好了）</button></footer>`;
+  fitStem($('.s-stem .stem'));
   // 田字格：選對線索以後那一格才能寫
   const P = `rooms/${room}/ink/${k}/${S.sid}`;
   const mine = Array.from({ length: n }, () => ({ s: [], t: [] }));
@@ -220,7 +221,7 @@ function fitCards(box) {
   const gap = 8;
   const stacked = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
   const stemEl = app.querySelector('.s-stem .stem');
-  const stemPx = stemEl ? parseFloat(getComputedStyle(stemEl).fontSize) : 48;
+  const stemPx = stemEl ? (parseFloat(stemEl.dataset.base) || parseFloat(getComputedStyle(stemEl).fontSize)) : 48;
   let s = Math.round(stemPx * 1.3);
   const cs = getComputedStyle(box);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
@@ -370,6 +371,7 @@ async function renderReveal() {
     <section class="s-stem">${stemHtml(q, { revealed: true })}</section>
     <section class="s-ani"><div id="ani" class="ani-box"></div><div class="ani-btns"><button id="aniSkip">⏭ 略過筆順</button><button id="aniReplay">🔁 再看一次</button></div></section>
     <section class="s-mine"><div class="muted">你寫的字</div><div class="mine-cells">${Array.from({ length: n }, (_, i) => `<div class="mine-cell"><canvas data-i="${i}"></canvas><span class="mk" data-mk="${i}"></span></div>`).join('')}</div></section>`;
+  fitStem($('.s-stem .stem'));
   S.ani = strokeAnimation($('#ani'), r.strokes || []);
   S.aniSeen = Math.max(c.ani?.skip || 0, c.ani?.replay || 0);
   $('#aniSkip').onclick = () => S.ani && S.ani.skip();
@@ -433,3 +435,5 @@ async function init() {
   renderJoin();
 }
 init();
+
+window.addEventListener('resize', () => { fitStem($('.s-stem .stem')); const b = $('#clue'); if (b) fitCards(b); });

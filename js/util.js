@@ -78,3 +78,23 @@ export function enableImageZoom(root) {
     if (img) showModal(`<img class="zoom-img" src="${img.src}" alt="">`);
   });
 }
+
+// 題目（題幹）自動縮字：不管語詞、短句、長句，題目只佔「一行語詞」那麼高，
+// 句子長就把字縮小，不會擠到下面的線索區和田字格。
+export function fitStem(el) {
+  if (!el) return;
+  el.style.fontSize = '';
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  el.dataset.base = base;
+  el.style.flexWrap = 'nowrap';
+  const budget = el.getBoundingClientRect().height * 1.05;
+  el.style.flexWrap = '';
+  const W = el.parentElement ? el.parentElement.clientWidth : innerWidth;
+  let f = base, guard = 0;
+  while ((el.getBoundingClientRect().height > budget || el.scrollWidth > W + 1) && f > 14 && guard++ < 80) {
+    f *= 0.95;
+    el.style.fontSize = f.toFixed(1) + 'px';
+  }
+  // 楷書字型還沒載完時量到的寬度不準，載完再算一次
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitStem(el));
+}

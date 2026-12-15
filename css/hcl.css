@@ -344,3 +344,7 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .s-clue .card.ok, .s-clue .opt.ok { border-color: var(--good); box-shadow: 0 0 0 3px var(--good); background: var(--ok-bg); }
 .s-clue .card.ro, .s-clue .opt.ro { opacity: .45; }
 .clue-done-note { color: var(--good); font-size: min(1.15rem, 2.7vh); }
+
+/* 田字格區不能被格子本身撐大（直式畫面兩個字時會撐出畫面） */
+.s-app .s-write { min-height: 0; }
+.s-app .s-write #cells { overflow: hidden; }
