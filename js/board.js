@@ -439,6 +439,7 @@ function renderStage() {
   const el = $('#stage'); if (!el) return;
   const c = S.cur;
   if (S.ani) { S.ani.stop(); S.ani = null; }
+  $('.b-main')?.classList.toggle('waiting', !c || c.phase === 'waiting' || c.phase === 'finished');
   if (!c || c.phase === 'waiting') {
     el.innerHTML = `<div class="join-big">${joinHtml()}<div class="join-side"><p>學生用平板掃 QR code，輸入認證碼和自己的代號就能加入。</p>
       <button class="primary big" data-a="start">開始第一題 ▶</button></div></div>`;

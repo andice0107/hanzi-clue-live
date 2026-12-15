@@ -220,3 +220,5 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .join-fold b { font-size: 1.4rem; letter-spacing: .1em; color: var(--warn); }
 .mini-join svg { width: 84px; height: 84px; background: #fff; border-radius: 6px; padding: 2px; display: block; }
 .mini-join b { font-size: 1.5rem; letter-spacing: .1em; color: var(--warn); }
+.b-main.waiting { grid-template-rows: minmax(0, 1fr) 0; }
+.b-main.waiting .wall-wrap { display: none; }
