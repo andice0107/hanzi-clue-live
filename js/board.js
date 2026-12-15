@@ -458,7 +458,7 @@ function renderTop() {
   const n = Object.keys(S.students).length, on = Object.values(S.students).filter(s => s.online !== false).length;
   el.innerHTML = `<b class="title">部件線索同步書寫</b>
     <span class="badge type-badge">${c.clue ? `${CLUES[c.clue.kind === 'pick' ? 'pick' : c.clue.kind].icon} ${CLUES[c.clue.kind].label}` : '準備中'}</span>
-    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（剛才跳過的）" : ""}` : `共 ${S.plan.length} 題`}</span>
+    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（跳過的）" : ""}` : `共 ${S.plan.length} 題`}</span>
     <span id="bTimer" class="b-timer"></span><span class="spacer"></span>
     <span class="muted">學生 ${on}/${n} 人${c.phase === 'answering' ? `・<b class="conf-count">已確認 ${Object.keys(S.confirm || {}).filter(k => S.students[k]).length}/${n}</b>` : ''}</span>
     ${c.show ? '<button data-a="unshow" class="warn">📺 投影中：停止投影</button>' : ''}

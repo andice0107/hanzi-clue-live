@@ -94,7 +94,7 @@ const activeTi = () => { const n = S.cur.clue.steps.length; if (S.focus != null 
 function header() {
   const c = S.cur || {};
   return `<header class="s-top"><span class="who">${esc(S.sid || '')}</span>
-    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（剛才跳過的）" : ""}` : ''}</span><span id="sTimer" class="s-timer"></span></header>`;
+    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（跳過的）" : ""}` : ''}</span><span id="sTimer" class="s-timer"></span></header>`;
 }
 
 function render(force = false) {
