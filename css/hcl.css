@@ -195,7 +195,7 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .final-row { display: flex; gap: 3em; }
 .final-score { font-size: 5rem; font-weight: 800; color: var(--good); }
 .final-detail { font-size: 1.4rem; }
-@media (max-width: 760px), (orientation: portrait) { .s-work { flex-direction: column; } .lefty .s-work { flex-direction: column; } .s-clue { flex: 0 1 auto; max-height: 45%; } .s-write { flex: 1 1 55%; } }
+@media (max-width: 760px), (orientation: portrait) { .s-work { flex-direction: column; } .lefty .s-work { flex-direction: column; } .s-clue { flex: 0 1 auto; max-height: 50%; } .s-write { flex: 1 1 50%; } }
 
 /* ---------- 老師手持 ---------- */
 .t-app { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -261,23 +261,20 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .multi .s-clue .opt { font-size: clamp(1.8rem, 4vw, 3rem); }
 .multi .s-clue .meaning { font-size: 1.1rem; }
 .multi .s-clue .plus { font-size: 1.6rem; }
-@media (max-width: 760px), (orientation: portrait) { .multi .s-clue { flex: 0 1 auto; max-height: 34%; } }
+@media (max-width: 760px), (orientation: portrait) { .multi .s-clue { flex: 0 1 auto; max-height: 40%; } }
 
 /* 部件池題：線索區窄一點，讓田字格放大（卡片由程式算大小填滿） */
-.s-work.pool .s-clue { flex: 0 1 36%; }
-.s-work.pool .s-write { flex: 1 1 64%; }
-.multi .s-work.pool .s-clue { flex: 0 1 27%; }
-.multi .s-work.pool .s-write { flex: 1 1 73%; }
-.s-work.pool .clue-act { margin-top: .4em; }
-@media (max-width: 760px), (orientation: portrait) { .s-work.pool .s-clue, .multi .s-work.pool .s-clue { flex: 0 1 auto; } }
+.s-work.hug .s-clue { flex: 0 1 36%; }
+.s-work.hug .s-write { flex: 1 1 64%; }
+.multi .s-work.hug .s-clue { flex: 0 1 27%; }
+.multi .s-work.hug .s-write { flex: 1 1 73%; }
+.s-work.hug .clue-act { margin-top: .4em; }
+@media (max-width: 760px), (orientation: portrait) { .s-work.hug .s-clue, .multi .s-work.hug .s-clue { flex: 0 1 auto; } }
 .t-next { padding: .5em 1em; border-bottom: 2px solid var(--line); background: var(--panel-2); display: flex; flex-wrap: wrap; align-items: center; gap: .6em; font-size: 1.2rem; }
 .t-next .kai { font-size: 1.8rem; }
 .t-next .nx-text b { color: var(--warn); }
 /* 只寫一個字：寫字區只拿田字格＋注音需要的寬度，其餘給線索區（卡片可以更大） */
-@media (min-width: 761px) and (orientation: landscape) {
-  .s-app:not(.multi) .s-work .s-write { flex: 0 0 auto; width: min(60%, calc((100dvh - 330px) * 1.5)); }
-  .s-app:not(.multi) .s-work .s-clue { flex: 1 1 auto; }
-}
+
 
 /* 大屏：題目不會被卡片蓋住；長句、卡片多時自動縮小 */
 .stage-stem { flex: none; }
@@ -287,6 +284,24 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 
 /* 部件池（橫放平板／電腦）：線索區寬度由程式決定，田字格拿剩下的全部 */
 @media (min-width: 761px) and (orientation: landscape) {
-  .s-app .s-work.pool .s-clue { flex: 0 0 auto; }
-  .s-app .s-work.pool .s-write { flex: 1 1 auto; width: auto; }
+  .s-app .s-work.hug .s-clue { flex: 0 0 auto; }
+  .s-app .s-work.hug .s-write { flex: 1 1 auto; width: auto; }
+  .s-work.hug .rad-row { flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .s-work.hug .rad-row .cards { display: contents; }
+  .s-work.hug .plus { line-height: 1; }
 }
+
+/* 大屏：線索區不會縮到題目上面；矮螢幕時題目、卡片跟著螢幕高度縮小 */
+.stage-body { flex: 1 0 auto; }
+.stage-stem .stem { font-size: min(clamp(2.6rem, 6vw, 5.5rem), 9vh); }
+.stage-stem.mid .stem { font-size: min(clamp(2.2rem, 4.4vw, 4.4rem), 8vh); }
+.stage-stem.long .stem { font-size: min(clamp(1.8rem, 3.3vw, 3.4rem), 6.5vh); }
+.cards.board .card, .rad-row.board .card { width: min(clamp(90px, 9vw, 160px), 15vh); height: min(clamp(90px, 9vw, 160px), 15vh); }
+.stage-stem.many + .stage-body .cards.board .card { width: min(clamp(64px, 6vw, 112px), 12vh); height: min(clamp(64px, 6vw, 112px), 12vh); }
+.opts.board .opt { font-size: min(clamp(3rem, 7vw, 6rem), 10vh); }
+.stage-body .meaning { font-size: min(1.5rem, 3.4vh); }
+
+.s-work.hug .cards, .s-work.hug .opts { justify-content: center; }
+/* 螢幕不夠寬時，大屏最上面那一列先拿掉工具名稱，讓「加入」留在同一列 */
+@media (max-width: 1500px) { .b-class .b-top .title { display: none; } .b-class .b-top { gap: .5em; } }
+.s-work.hug .meaning { font-size: clamp(1rem, 1.3vw, 1.3rem); padding: .2em .6em; }

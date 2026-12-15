@@ -128,7 +128,7 @@ async function renderAnswer() {
   app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''} ${n > 1 ? 'multi' : ''}`;
   app.innerHTML = `${header()}
     <section class="s-stem">${stemHtml(q, { active: activeTi() })}</section>
-    <section class="s-work ${c.clue.kind === 'pool' ? 'pool' : ''}">
+    <section class="s-work hug k-${c.clue.kind}">
       <div class="s-clue" id="clue"></div>
       <div class="s-write"><div id="cells"></div></div>
       <button id="confCover" class="conf-cover">🙈 你已經按了確認，答案遮起來了<br><span>想修改的話點這裡打開（改完要再按一次「確認」）</span></button>
@@ -190,37 +190,64 @@ function drawClue() {
     ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
   fitCards(box);
-  if (!box.dataset.fit) { box.dataset.fit = '1'; new ResizeObserver(() => fitCards(box)).observe(box); }
+  // 版面還在排的時候量到的大小可能不準：排好後再算一次，畫面大小改變（轉向、縮放）也重算
+  requestAnimationFrame(() => requestAnimationFrame(() => fitCards(box)));
+  setTimeout(() => fitCards(box), 400);
+  if (!box.dataset.fit) {
+    box.dataset.fit = '1';
+    const ro = new ResizeObserver(() => fitCards(box));
+    ro.observe(box); if (box.parentElement) ro.observe(box.parentElement);
+  }
 }
 
-// 部件池：直式排列（12 張＝3 欄×4 列），卡片上的字大約和題目字一樣大，線索區只拿需要的寬度，其餘給田字格
+// 線索區（部件池／選部首／選字）：直式排列，卡片上的字大約和題目字一樣大，
+// 線索區只拿需要的寬度，其餘全部給田字格
 function fitCards(box) {
-  const cards = box.querySelector(':scope > .cards');
-  if (!cards) { box.style.width = ''; return; }
-  const list = [...cards.children], N = list.length;
-  if (!N) return;
+  const items = [...box.querySelectorAll('.cards > .card, .opts > .opt')];
+  const rest = box.querySelector('.card.rest');
+  const N = items.length;
+  if (!N) { box.style.width = ''; return; }
   const gap = 8;
   const stacked = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
-  const stemEl = app.querySelector('.s-stem .stem .kai, .s-stem .stem');
+  const stemEl = app.querySelector('.s-stem .stem');
   const stemPx = stemEl ? parseFloat(getComputedStyle(stemEl).fontSize) : 48;
   let s = Math.round(stemPx * 1.3);
   const cs = getComputedStyle(box);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   if (stacked) {
     box.style.width = '';
-    const W = box.clientWidth - padX, cols = Math.max(1, Math.floor((W + gap) / (s + gap)));
-    s = Math.min(s, Math.floor((W - gap * (Math.min(cols, N) - 1)) / Math.min(cols, N)));
+    const W = box.clientWidth - padX, per = Math.min(N + (rest ? 1 : 0), Math.max(1, Math.floor((W + gap) / (s + gap))));
+    s = Math.min(s, Math.floor((W - gap * (per - 1)) / per));
   } else {
-    const cols = Math.max(1, Math.min(N, Math.round(Math.sqrt(N * 3 / 4))));
-    const rows = Math.ceil(N / cols);
-    const head = box.querySelector('.clue-head'), act = box.querySelector('.clue-act');
-    const H = box.clientHeight - padY - (head ? head.offsetHeight : 0) - (act ? act.offsetHeight : 0) - 24;
-    if (H > 0) s = Math.min(s, Math.floor((H - gap * (rows - 1)) / rows));
-    s = Math.max(44, s);
-    box.style.width = Math.max(220, cols * s + gap * (cols - 1) + padX + 2) + 'px';
+    // 田字格受高度限制時能有多大 → 寫字區需要的寬度；剩下的寬度才給線索區
+    const work = box.parentElement, write = work.querySelector('.s-write');
+    const nCells = work.querySelectorAll('.cell-box').length || 1;
+    const cellMax = Math.max(120, (write ? write.clientHeight : 400) - 52 - 30);
+    const budget = Math.max(220, work.clientWidth - nCells * cellMax * 1.5 - 40) - padX - 2;
+    const head = box.querySelector('.clue-head'), act = box.querySelector('.clue-act'), mean = box.querySelector('.meaning:not(.hidden)');
+    const extra = (head ? head.offsetHeight : 0) + (act ? act.offsetHeight : 0) + (mean ? mean.offsetHeight + 8 : 0) + 24;
+    const H = box.clientHeight - padY - extra;
+    // 選部首：「剩下的部分＋」和選項排在一起，剩下的部分算一格，＋號算半格
+    const all = N + (rest ? 1 : 0), half = rest ? 0.5 : 0;
+    const cap = s;
+    let best = { s: 0, cols: 1 };
+    // 欄數從少試到多：能做到「和題目字一樣大」就用最少欄（直式）；螢幕太矮才多排幾欄
+    for (let cols = 1; cols <= all; cols++) {
+      const nRows = Math.ceil(all / cols);
+      const sz = Math.min(cap, (budget - gap * (cols - 1 + (rest ? 1 : 0))) / (cols + half), H > 0 ? (H - gap * (nRows - 1)) / nRows : cap);
+      if (sz > best.s + 0.5) best = { s: sz, cols };
+    }
+    s = Math.max(44, Math.floor(best.s));
+    box.style.width = Math.max(220, best.cols * s + gap * (best.cols - 1) + (rest ? s * half + gap : 0) + padX + 2) + 'px';
+    const pl = box.querySelector('.plus');
+    if (pl) { pl.style.width = Math.round(s * half) + 'px'; pl.style.fontSize = Math.round(s * .4) + 'px'; pl.style.textAlign = 'center'; }
   }
-  cards.style.gap = gap + 'px';
-  for (const el of list) { el.style.width = el.style.height = s + 'px'; el.style.padding = Math.round(s * .08) + 'px'; }
+  for (const c of box.querySelectorAll('.cards, .opts')) c.style.gap = gap + 'px';
+  for (const el of [...items, ...(rest ? [rest] : [])]) {
+    el.style.width = el.style.height = s + 'px';
+    if (el.classList.contains('opt')) el.style.fontSize = Math.round(s * .64) + 'px';
+    else el.style.padding = Math.round(s * .08) + 'px';
+  }
 }
 
 // 確認：通知老師已經答好，並且把自己的答案遮起來（選線索和田字格都遮）
@@ -238,7 +265,7 @@ function setConfirm(on) {
   showConfirm();
 }
 
-function syncMeaning() { const m = $('.meaning'); if (m) m.classList.toggle('hidden', !S.cur?.mean); }
+function syncMeaning() { const m = $('.meaning'); if (m) m.classList.toggle('hidden', !S.cur?.mean); const box = $('#clue'); if (box) fitCards(box); }
 
 app.addEventListener('click', async e => {
   const c = S.cur;
