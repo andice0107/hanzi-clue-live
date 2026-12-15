@@ -45,19 +45,34 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
       ${B('speak', local.tts === 'playing' ? '⏸ 暫停唸' : local.tts === 'paused' ? '▶ 接著唸' : '🔊 讀題', { dis: !has })}
       ${B('mask', local.masked ? '👀 全開作答' : '🙈 全遮作答', { dis: !has })}
       ${B('pen', `全班畫筆：${c && c.penAll === false ? '關' : '開'}`, { dis: !has, cls: c && c.penAll === false ? 'warn' : '' })}
-      ${B('unshow', '停止投影', { dis: !(c && c.show) })}
+      ${!board && c && c.show ? B('unshow', '📺 停止投影', { cls: 'warn' }) : ''}
     </div>
-    <div class="tb-group tb-more ${local.moreOpen ? 'open' : ''}">
-      ${local.moreOpen ? `${B('scores', '📊 即時成績')}
-      ${B('roster', '👥 名單')}
-      ${board ? B('teacherqr', '🔑 老師手持') : ''}
-      ${B('theme', `🎨 主題：${esc(local.themeName || '')}`)}
-      ${B('sheet', '📄 答案單', { dis: board && !local.sheetOk })}
-      ${B('save', '💾 存檔')}
-      ${B('finish', '提早結束', { cls: 'danger', dis: !c || c.phase === 'finished' })}
-      ${B('more', '▴ 收起')}` : B('more', '☰ 更多功能 ▾', { title: '成績、名單、老師手持、主題、答案單、存檔、提早結束' })}
-    </div>
+    ${board ? '' : `<div class="tb-group">${B('scores', '📊 即時成績')} ${B('roster', '👥 名單')}</div>
+    <div class="tb-group tb-more ${local.moreOpen ? 'open' : ''}">${moreHtml(c, local, false)}</div>`}
   </div>`;
+}
+
+// 「☰ 更多功能」裡的按鍵（大屏放在最上面那一列，手持放在功能列最後）
+export function moreHtml(c, local = {}, board = false) {
+  const B = (a, label, { dis = false, cls = '' } = {}) => `<button data-a="${a}" class="${cls}" ${dis ? 'disabled' : ''}>${label}</button>`;
+  if (!local.moreOpen) return B('more', '☰ 更多功能 ▾');
+  return `${B('sound', local.sound !== false ? '🔔 學生音效：開' : '🔕 學生音效：關')}
+    ${board ? B('teacherqr', '🔑 老師手持') : ''}
+    ${B('theme', `🎨 主題：${esc(local.themeName || '')}`)}
+    ${B('sheet', '📄 答案單', { dis: board && !local.sheetOk })}
+    ${B('save', '💾 存檔')}
+    ${board ? '' : B('finish', '提早結束', { cls: 'danger', dis: !c || c.phase === 'finished' })}
+    ${B('more', '▴ 收起')}`;
+}
+
+// 功能列最多 N 列：放不下就把按鍵一起縮小一點
+export function fitRows(el, max = 2) {
+  if (!el) return;
+  const btns = [...el.querySelectorAll('button')];
+  const rows = () => new Set(btns.map(b => Math.round(b.getBoundingClientRect().top))).size;
+  let s = 1;
+  el.style.setProperty('--tb-scale', s);
+  while (rows() > max && s > 0.6) { s -= 0.05; el.style.setProperty('--tb-scale', s.toFixed(2)); }
 }
 
 // 學生作答狀況（選線索）

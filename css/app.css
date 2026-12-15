@@ -55,7 +55,7 @@
   --input-bg: #ffffff;
   --mask-a: #f1e4ec;
   --mask-b: #ead9e3;
-  --ink: #3a3040;
+  --ink: #6b2f63;         /* 深莓紫 */
   --pad-bg: #fffdfe;
   --pad-grid: rgba(215, 127, 159, .55);
   --pad-guide: rgba(79, 158, 106, .3);
@@ -86,7 +86,7 @@
   --input-bg: #fffdf6;
   --mask-a: #efe5c6;
   --mask-b: #e8dcb8;
-  --ink: #3a3122;
+  --ink: #6a4418;         /* 深咖啡 */
   --pad-bg: #fffdf5;
   --pad-grid: rgba(197, 138, 47, .5);
   --pad-guide: rgba(91, 143, 76, .3);

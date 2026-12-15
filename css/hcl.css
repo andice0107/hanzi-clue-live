@@ -1,5 +1,5 @@
 /* 部件線索同步書寫：滿版、大字、大按鍵 */
-html { font-size: 19px; }
+html { font-size: clamp(16px, calc(12px + .6vw), 20px); }
 .kai { font-family: "TW-Kai", "BiauKai", "DFKai-SB", "標楷體", "Kaiti TC", serif; font-weight: 400; }
 .spacer { flex: 1; }
 .btn, a.btn { display: inline-flex; align-items: center; gap: .3em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: .45em .9em; cursor: pointer; font-weight: 600; color: var(--text); text-decoration: none; }
@@ -82,7 +82,8 @@ button.opt.on { border-color: var(--warn); background: var(--sel-bg); }
 @keyframes pulse { 50% { opacity: .5; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: .5em 1em; padding: .4em .8em; background: var(--panel-3); border-bottom: 1px solid var(--line); }
 .tb-group { display: flex; flex-wrap: wrap; gap: .35em; }
-.toolbar button { font-size: 1.05rem; padding: .45em .75em; }
+.toolbar { gap: calc(.4em * var(--tb-scale, 1)) calc(.9em * var(--tb-scale, 1)); }
+.toolbar button { font-size: calc(1.1rem * var(--tb-scale, 1)); padding: .45em .7em; }
 .b-main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr); }
 .stage { overflow: auto; padding: .5em 1.2em; border-bottom: 2px solid var(--line); display: flex; flex-direction: column; gap: .5em; }
 .stage-stem .stem { font-size: clamp(2.6rem, 6vw, 5.5rem); justify-content: center; }
@@ -194,7 +195,7 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .final-row { display: flex; gap: 3em; }
 .final-score { font-size: 5rem; font-weight: 800; color: var(--good); }
 .final-detail { font-size: 1.4rem; }
-@media (max-width: 760px) { .s-work { flex-direction: column; } .lefty .s-work { flex-direction: column; } }
+@media (max-width: 760px), (orientation: portrait) { .s-work { flex-direction: column; } .lefty .s-work { flex-direction: column; } .s-clue { flex: 0 1 auto; max-height: 45%; } .s-write { flex: 1 1 55%; } }
 
 /* ---------- 老師手持 ---------- */
 .t-app { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -224,11 +225,12 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .b-main.waiting .wall-wrap { display: none; }
 
 /* 田字格右邊的注音、確認遮蔽 */
-.s-write #cells { column-gap: 64px; padding-right: 64px; }
+.s-write #cells { justify-content: center; }
 .s-write .cell-box { position: relative; }
-.cell-zy { position: absolute; left: 100%; top: 0; margin-left: 8px; display: flex; flex-direction: column; align-items: center; gap: .2em; font-size: 4.2rem; }
-.cell-zy b { font-size: 1.4rem; }
-.cell-zy .zv { font-size: .42em; margin: 0; }
+/* 注音大小跟著田字格（--cell）一起變：三個符號疊起來約是格子的高度 */
+.cell-zy { position: absolute; left: 100%; top: 0; height: var(--cell); margin-left: calc(var(--cell) * .04); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--cell) * .26); }
+.cell-zy b { font-size: .5em; }
+.cell-zy .zv { font-size: 1em; margin: 0; }
 .s-work { position: relative; }
 .conf-cover { display: none; position: absolute; inset: 0; z-index: 5; border-radius: var(--radius); font-size: 1.8rem; font-weight: 800; line-height: 1.6;
   background: repeating-linear-gradient(45deg, var(--mask-a), var(--mask-a) 14px, var(--mask-b) 14px, var(--mask-b) 28px); color: var(--text); border: 3px solid var(--good); }
@@ -239,3 +241,11 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .tb-more.open { background: var(--panel-2); border-radius: 12px; padding: .2em .3em; }
 .chip.conf { font-size: .9rem; }
 .conf-count { color: var(--good); }
+
+/* 大屏最上面那一列：更多功能下拉、加入視窗 */
+.b-top { position: relative; flex-wrap: wrap; row-gap: .4em; }
+.b-top > * { flex-shrink: 0; }
+.b-top button { font-size: clamp(.85rem, 1vw, 1.1rem); }
+.more-wrap { display: inline-flex; }
+.more-wrap.open { position: absolute; right: 1em; top: 100%; z-index: 30; flex-direction: column; gap: .3em; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .5em; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.mj-btns { display: flex; flex-direction: column; gap: .3em; }

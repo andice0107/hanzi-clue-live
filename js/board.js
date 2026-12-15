@@ -5,7 +5,7 @@ import { applyTheme, THEMES } from './theme.js';
 import { CLUES, STEMS, normalizeBank, readBankFile, stemHtml, stemSpeech, publicQuestion, numMark } from './bank.js';
 import { loadPartsMap, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
 import { buildClue, clueProblem, revealData } from './clue.js';
-import { autoFold, toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
+import { autoFold, fitRows, moreHtml, toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
 import * as TTS from './tts.js';
 
 const app = $('#app');
@@ -383,14 +383,14 @@ async function exec(a, v, fromRemote = false) {
     case 'scores': return fromRemote ? null : showScores();
     case 'roster': return fromRemote ? null : showRoster();
     case 'join': return showJoin();
-    case 'more': if (fromRemote) return; S.moreOpen = !S.moreOpen; renderTools(); return;
+    case 'more': if (fromRemote) return; S.moreOpen = !S.moreOpen; renderTop(); return;
     case 'theme': {
       const keys = Object.keys(THEMES);
       S.theme = keys[(keys.indexOf(S.theme) + 1) % keys.length];
       applyTheme(S.theme);
       S.meta.theme = S.theme;
       await S.db.set(`${R}/meta/theme`, S.theme);
-      renderTools(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage();
+      renderTop(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage();
       return;
     }
     case 'joinFold': S.joinOpen = !S.joinOpen; renderTop(); return;
@@ -428,15 +428,18 @@ function renderTop() {
     <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題` : `共 ${S.plan.length} 題`}</span>
     <span id="bTimer" class="b-timer"></span><span class="spacer"></span>
     <span class="muted">學生 ${on}/${n} 人${c.phase === 'answering' ? `・<b class="conf-count">已確認 ${Object.keys(S.confirm || {}).filter(k => S.students[k]).length}/${n}</b>` : ''}</span>
-    <button data-a="sound">${S.meta.sound !== false ? '🔔 學生音效：開' : '🔕 學生音效：關'}</button>
-    ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><button data-a="joinFold" title="收起 QR code">▴ 收起</button></span>`
+    ${c.show ? '<button data-a="unshow" class="warn">📺 投影中：停止投影</button>' : ''}
+    <button data-a="scores">📊 即時成績</button><button data-a="roster">👥 名單</button>
+    <span class="more-wrap ${S.moreOpen ? 'open' : ''}">${moreHtml(c.q ? c : null, { moreOpen: S.moreOpen, sound: S.meta.sound, themeName: THEMES[S.theme], sheetOk: true }, true)}</span>
+    ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><span class="mj-btns"><button data-a="joinFold" title="收起">▴ 收起</button><button data-a="finish" class="danger" ${!c || c.phase === 'finished' || !c.q ? 'disabled' : ''}>提早結束</button></span></span>`
       : `<button data-a="joinFold" class="join-fold">📱 加入　認證碼 <b>${S.code}</b> ▾</button>`}`;
   if (S.joinOpen) autoFold($('.mini-join'), () => { S.joinOpen = false; renderTop(); });
+  if (S.moreOpen) autoFold($('.more-wrap'), () => { S.moreOpen = false; renderTop(); });
 }
 function renderTools() {
   const el = $('#tools'); if (!el) return;
-  el.innerHTML = toolbarHtml(S.cur, { board: true, local: { masked: S.masked, tts: S.tts, sheetOk: true, moreOpen: S.moreOpen, themeName: THEMES[S.theme] } });
-  if (S.moreOpen) autoFold($('.tb-more'), () => { S.moreOpen = false; renderTools(); });
+  el.innerHTML = toolbarHtml(S.cur, { board: true, local: { masked: S.masked, tts: S.tts } });
+  fitRows(el.firstElementChild, 2);
 }
 
 function renderStage() {
@@ -680,3 +683,5 @@ async function init() {
   renderSetup();
 }
 init();
+
+window.addEventListener('resize', () => fitRows($('#tools .toolbar'), 2));

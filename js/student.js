@@ -139,6 +139,7 @@ async function renderAnswer() {
   const P = `rooms/${room}/ink/${k}/${S.sid}`;
   const mine = Array.from({ length: n }, () => ({ s: [], t: [] }));
   const pushers = {};
+  $('#cells').dataset.side = '0.45';
   S.cells = buildCells($('#cells'), n, {
     own: 's', grid: true,
     onChange: i => {

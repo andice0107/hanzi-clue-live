@@ -17,7 +17,7 @@ function render() {
   const c = S.cur;
   app.innerHTML = `<header class="b-top"><b class="title">🔑 老師手持</b><span class="prog">${c?.no ? `第 ${c.no} / ${c.total} 題` : ''}</span>
     <span id="tTimer" class="b-timer"></span><span class="spacer"></span><span class="muted">學生 ${Object.keys(S.students).length} 人・認證碼 ${esc(S.code || '')}</span></header>
-    <div id="tools">${toolbarHtml(c, { board: false, local: { moreOpen: S.moreOpen, themeName: THEMES[S.meta.theme] || '' } })}</div>
+    <div id="tools">${toolbarHtml(c, { board: false, local: { moreOpen: S.moreOpen, sound: S.meta.sound, themeName: THEMES[S.meta.theme] || '' } })}</div>
     <section id="answer" class="t-answer"></section>
     <section class="wall-wrap"><div id="wall" class="grid"></div></section>`;
   renderAnswer(); renderWall();

@@ -11,6 +11,12 @@ export function themeColors() {
   return { ink: v('--ink') || '#f3efe4', bg: v('--pad-bg') || '#1f242b', grid: v('--pad-grid') || 'rgba(255,255,255,.25)', guide: v('--pad-guide') || 'rgba(140,194,138,.35)' };
 }
 
+// 換主題時，所有田字格立刻用新顏色重畫
+const LIVE = new Set();
+new MutationObserver(() => {
+  for (const c of LIVE) { if (!c.canvas.isConnected) LIVE.delete(c); else c.redraw(); }
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
 const q3 = n => Math.round(n * 1000) / 1000;
 
 // 依題型決定格數；造詞由學生自己選 2～4 格
@@ -193,6 +199,7 @@ export class InkCell {
     canvas.addEventListener('pointermove', e => this.move(e));
     for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => this.up());
     new ResizeObserver(() => this.redraw()).observe(canvas);
+    LIVE.add(this);
   }
 
   get mine() { return this[this.own]; }
@@ -328,12 +335,14 @@ function layoutCells(container, n) {
   const W = container.clientWidth - padX, H = container.clientHeight;
   if (!W || !H) return;
   const toolH = 52, gap = parseFloat(cs.columnGap) || 12;
+  const side = parseFloat(container.dataset.side) || 0; // 田字格右邊留給注音的寬度（格子的幾倍）
   let best = { cols: n, size: 0 };
   for (let cols = 1; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);
-    const size = Math.min((W - gap * (cols - 1)) / cols, (H - rows * toolH - gap * (rows - 1)) / rows);
+    const size = Math.min((W - gap * (cols - 1)) / (cols * (1 + side)), (H - rows * toolH - gap * (rows - 1)) / rows);
     if (size > best.size) best = { cols, size };
   }
-  container.style.setProperty('--cell', `${Math.max(60, Math.floor(best.size))}px`);
-  container.style.gridTemplateColumns = `repeat(${best.cols}, var(--cell))`;
+  const sz = Math.max(60, Math.floor(best.size));
+  container.style.setProperty('--cell', `${sz}px`);
+  container.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(sz * (1 + side))}px)`;
 }
