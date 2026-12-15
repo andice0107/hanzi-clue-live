@@ -328,3 +328,14 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .send-state { font-size: min(1.1rem, 2.6vh); }
 .pen-off { font-size: min(1.2rem, 2.8vh); padding: .2em; }
 .s-work.hug .meaning { font-size: min(1.2rem, 2.6vh); }
+
+/* 多字題：選先做哪一個字 */
+.ti-tabs { display: flex; gap: .4em; justify-content: center; margin-bottom: .3em; }
+.ti-tabs button { font-size: min(1.1rem, 2.8vh); padding: .2em .7em; min-height: 0; border-radius: 10px; font-weight: 800; }
+.ti-tabs button.on { background: var(--accent); color: var(--accent-ink, #fff); box-shadow: 0 0 0 3px var(--accent); }
+.ti-tabs button.done { color: var(--good); }
+.s-stem .tg { cursor: pointer; }
+.multi .cell-box.waiting { cursor: pointer; }
+.multi .cell-box.waiting::after { content: '點這格先做這個字'; }
+.multi .cell-box.waiting.focus::after { content: '先選對線索'; color: var(--accent); }
+.multi .cell-box.focus canvas.cell { box-shadow: 0 0 0 3px var(--accent); }

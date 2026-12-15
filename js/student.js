@@ -89,7 +89,7 @@ const timeUp = () => { const c = S.cur; return !!(c && c.endsAt && S.db.now() >=
 const canAnswer = () => { const c = S.cur; return !!(c && c.phase === 'answering' && c.open && !timeUp() && penAllowed()); };
 const key = () => S.cur.key;
 const stepOf = ti => S.sel[ti] || S.sel[String(ti)] || {};
-const activeTi = () => { const n = S.cur.clue.steps.length; for (let i = 0; i < n; i++) if (!stepOf(i).done) return i; return -1; };
+const activeTi = () => { const n = S.cur.clue.steps.length; if (S.focus != null && S.focus < n && !stepOf(S.focus).done) return S.focus; for (let i = 0; i < n; i++) if (!stepOf(i).done) return i; return -1; };
 
 function header() {
   const c = S.cur || {};
@@ -122,7 +122,7 @@ async function renderAnswer() {
   const c = S.cur, k = c.key;
   S.sel = (await S.db.get(`rooms/${room}/sel/${k}/${S.sid}`)) || {};
   if (S.cur.key !== k) return;
-  S.picks = [];
+  S.picks = []; S.focus = null;
   const q = fromPublic(c.q);
   const n = c.clue.steps.length;
   app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''} ${n > 1 ? 'multi' : ''}`;
@@ -175,7 +175,9 @@ function drawClue() {
   const ti = activeTi(), n = c.clue.steps.length, cl = c.clue;
   if (ti < 0) { box.innerHTML = '<div class="clue-done">✓ 線索都完成了，把字寫在田字格裡。</div>'; return; }
   const st = stepOf(ti);
-  const head = `<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
+  // 多字題：學生可以自己選先做哪一個字
+  const tabs = n > 1 ? `<div class="ti-tabs">${Array.from({ length: n }, (_, i) => `<button data-ti-go="${i}" class="${i === ti ? 'on' : ''} ${stepOf(i).done ? 'done' : ''}">${numMark(i)}${stepOf(i).done ? '✓' : ''}</button>`).join('')}</div>` : '';
+  const head = `${tabs}<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
   let body = '';
   if (cl.kind === 'pool') {
     body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${cardSvg(cd)}</button>`).join('')}</div>`;
@@ -189,6 +191,7 @@ function drawClue() {
     <span id="clueMsg" class="clue-msg">${st.tries ? `再想想看（已經試 ${st.tries} 次）` : ''}</span>
     ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
+  app.querySelectorAll('#cells .cell-box').forEach((el, i) => el.classList.toggle('focus', i === ti));
   fitCards(box);
   // 版面還在排的時候量到的大小可能不準：排好後再算一次，畫面大小改變（轉向、縮放）也重算
   requestAnimationFrame(() => requestAnimationFrame(() => fitCards(box)));
@@ -273,6 +276,13 @@ function setConfirm(on) {
 function syncMeaning() { const m = $('.meaning'); if (m) m.classList.toggle('hidden', !S.cur?.mean); const box = $('#clue'); if (box) fitCards(box); }
 
 app.addEventListener('click', async e => {
+  // 多字題換字：點上面的編號、題目裡的框框、或還不能寫的田字格
+  const go = e.target.closest('[data-ti-go], .s-stem .tg, .cell-box.waiting');
+  if (go && S.cur?.phase === 'answering' && S.cur.clue.steps.length > 1) {
+    const i = go.dataset.tiGo != null ? Number(go.dataset.tiGo) : go.classList.contains('tg') ? Number(go.dataset.ti) : [...$('#cells').querySelectorAll('.cell-box')].indexOf(go);
+    if (i >= 0 && !stepOf(i).done && i !== activeTi()) { S.focus = i; S.picks = []; drawClue(); }
+    return;
+  }
   const c = S.cur;
   if (!c || c.phase !== 'answering') return;
   if (e.target.closest('#confirmBtn')) { setConfirm(true); return; }
@@ -295,6 +305,7 @@ app.addEventListener('click', async e => {
     else { st.tries = (st.tries || 0) + 1; st.wrong = { ...(st.wrong || {}), [st.tries]: [...S.picks].sort((a, b) => a - b).join('+') }; beep(false); }
     S.sel[ti] = st;
     S.picks = [];
+    if (ok) S.focus = null;
     S.db.set(`rooms/${room}/sel/${c.key}/${S.sid}/${ti}`, st);
     drawClue();
     lockState();
