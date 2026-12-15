@@ -464,7 +464,7 @@ function renderTop() {
     ${c.show ? '<button data-a="unshow" class="warn">📺 投影中：停止投影</button>' : ''}
     <button data-a="scores">📊 即時成績</button><button data-a="roster">👥 名單</button>
     <span class="more-wrap ${S.moreOpen ? 'open' : ''}">${moreHtml(c.q ? c : null, { moreOpen: S.moreOpen, sound: S.meta.sound, themeName: THEMES[S.theme], sheetOk: true }, true)}</span>
-    ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><span class="mj-btns"><button data-a="joinFold" title="收起">▴ 收起</button><button data-a="finish" class="danger" ${!c || c.phase === 'finished' || !c.q ? 'disabled' : ''}>提早結束</button></span></span>`
+    ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><span class="mj-btns"><button data-a="joinFold" title="收起">▴ 收起</button><button data-copy="student" title="複製學生加入的網址，貼到班級群組或 Google Classroom">📋 複製連結</button><button data-a="finish" class="danger" ${!c || c.phase === 'finished' || !c.q ? 'disabled' : ''}>提早結束</button></span></span>`
       : `<button data-a="joinFold" class="join-fold">📱 加入　認證碼 <b>${S.code}</b> ▾</button>`}`;
   if (S.joinOpen) autoFold($('.mini-join'), () => { S.joinOpen = false; renderTop(); });
   if (S.moreOpen) autoFold($('.more-wrap'), () => { S.moreOpen = false; renderTop(); });
