@@ -475,7 +475,8 @@ function renderStage() {
   if (c.phase === 'finished') { el.innerHTML = '<div class="done-msg">這一回練習結束了 🎉</div>'; return; }
   const p = curPlan();
   const revealed = c.phase === 'revealed';
-  el.innerHTML = `<div class="stage-stem ${c.zy === false ? 'nozy' : ''}">${stemHtml(p.q, { revealed })}</div>
+  const stemLen = String(p.q.text || '').replace(/[［］]/g, '').length;
+  el.innerHTML = `<div class="stage-stem ${c.zy === false ? 'nozy' : ''} ${stemLen > 15 ? 'long' : stemLen > 8 ? 'mid' : ''} ${(c.clue?.cards?.length || 0) > 8 ? 'many' : ''}">${stemHtml(p.q, { revealed })}</div>
     <div class="stage-body">${revealed ? `<div class="ani-box" id="bAni"></div><div class="wrong-box" id="wrongBox"></div>` : `<div class="stage-clue">${clueBoardHtml(c)}</div>`}</div>`;
   if (revealed) {
     S.ani = strokeAnimation($('#bAni'), c.reveal.strokes || []);

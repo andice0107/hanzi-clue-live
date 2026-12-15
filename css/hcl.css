@@ -278,3 +278,15 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
   .s-app:not(.multi) .s-work .s-write { flex: 0 0 auto; width: min(60%, calc((100dvh - 330px) * 1.5)); }
   .s-app:not(.multi) .s-work .s-clue { flex: 1 1 auto; }
 }
+
+/* 大屏：題目不會被卡片蓋住；長句、卡片多時自動縮小 */
+.stage-stem { flex: none; }
+.stage-stem.mid .stem { font-size: clamp(2.2rem, 4.4vw, 4.4rem); }
+.stage-stem.long .stem { font-size: clamp(1.8rem, 3.3vw, 3.4rem); }
+.stage-stem.many + .stage-body .cards.board .card { width: clamp(64px, 6vw, 112px); height: clamp(64px, 6vw, 112px); padding: 6px; }
+
+/* 部件池（橫放平板／電腦）：線索區寬度由程式決定，田字格拿剩下的全部 */
+@media (min-width: 761px) and (orientation: landscape) {
+  .s-app .s-work.pool .s-clue { flex: 0 0 auto; }
+  .s-app .s-work.pool .s-write { flex: 1 1 auto; width: auto; }
+}

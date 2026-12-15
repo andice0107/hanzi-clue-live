@@ -193,27 +193,34 @@ function drawClue() {
   if (!box.dataset.fit) { box.dataset.fit = '1'; new ResizeObserver(() => fitCards(box)).observe(box); }
 }
 
-// 部件池：卡片大小剛好填滿線索區，不留一大片空白（田字格才能放大）
+// 部件池：直式排列（12 張＝3 欄×4 列），卡片上的字大約和題目字一樣大，線索區只拿需要的寬度，其餘給田字格
 function fitCards(box) {
   const cards = box.querySelector(':scope > .cards');
-  if (!cards) return;
+  if (!cards) { box.style.width = ''; return; }
   const list = [...cards.children], N = list.length;
   if (!N) return;
+  const gap = 8;
+  const stacked = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
+  const stemEl = app.querySelector('.s-stem .stem .kai, .s-stem .stem');
+  const stemPx = stemEl ? parseFloat(getComputedStyle(stemEl).fontSize) : 48;
+  let s = Math.round(stemPx * 1.3);
   const cs = getComputedStyle(box);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const head = box.querySelector('.clue-head'), act = box.querySelector('.clue-act');
-  const stacked = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
-  const W = box.clientWidth - padX;
-  const H = stacked ? window.innerHeight * .26 : box.clientHeight - padY - (head ? head.offsetHeight : 0) - (act ? act.offsetHeight : 0) - 24;
-  const gap = 8;
-  let best = 0;
-  for (let cols = 1; cols <= N; cols++) {
+  if (stacked) {
+    box.style.width = '';
+    const W = box.clientWidth - padX, cols = Math.max(1, Math.floor((W + gap) / (s + gap)));
+    s = Math.min(s, Math.floor((W - gap * (Math.min(cols, N) - 1)) / Math.min(cols, N)));
+  } else {
+    const cols = Math.max(1, Math.min(N, Math.round(Math.sqrt(N * 3 / 4))));
     const rows = Math.ceil(N / cols);
-    best = Math.max(best, Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows));
+    const head = box.querySelector('.clue-head'), act = box.querySelector('.clue-act');
+    const H = box.clientHeight - padY - (head ? head.offsetHeight : 0) - (act ? act.offsetHeight : 0) - 24;
+    if (H > 0) s = Math.min(s, Math.floor((H - gap * (rows - 1)) / rows));
+    s = Math.max(44, s);
+    box.style.width = Math.max(220, cols * s + gap * (cols - 1) + padX + 2) + 'px';
   }
-  const s = Math.max(48, Math.min(240, Math.floor(best)));
   cards.style.gap = gap + 'px';
-  for (const el of list) { el.style.width = el.style.height = s + 'px'; el.style.padding = Math.round(s * .07) + 'px'; }
+  for (const el of list) { el.style.width = el.style.height = s + 'px'; el.style.padding = Math.round(s * .08) + 'px'; }
 }
 
 // 確認：通知老師已經答好，並且把自己的答案遮起來（選線索和田字格都遮）
