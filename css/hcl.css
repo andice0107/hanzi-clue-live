@@ -339,3 +339,8 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .multi .cell-box.waiting::after { content: '點這格先做這個字'; }
 .multi .cell-box.waiting.focus::after { content: '先選對線索'; color: var(--accent); }
 .multi .cell-box.focus canvas.cell { box-shadow: 0 0 0 3px var(--accent); }
+
+/* 線索都選對了：卡片留著，選對的標亮，其他變淡；提示寫在下面框外 */
+.s-clue .card.ok, .s-clue .opt.ok { border-color: var(--good); box-shadow: 0 0 0 3px var(--good); background: var(--ok-bg); }
+.s-clue .card.ro, .s-clue .opt.ro { opacity: .45; }
+.clue-done-note { color: var(--good); font-size: min(1.15rem, 2.7vh); }

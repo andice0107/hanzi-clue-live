@@ -122,7 +122,7 @@ async function renderAnswer() {
   const c = S.cur, k = c.key;
   S.sel = (await S.db.get(`rooms/${room}/sel/${k}/${S.sid}`)) || {};
   if (S.cur.key !== k) return;
-  S.picks = []; S.focus = null;
+  S.picks = []; S.focus = null; S.view = 0;
   const q = fromPublic(c.q);
   const n = c.clue.steps.length;
   app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''} ${n > 1 ? 'multi' : ''}`;
@@ -134,7 +134,7 @@ async function renderAnswer() {
       <button id="confCover" class="conf-cover">🙈 你已經按了確認，答案遮起來了<br><span>想修改的話點這裡打開（改完要再按一次「確認」）</span></button>
     </section>
     <div id="lockMsg" class="pen-off hidden"></div>
-    <footer class="s-actions"><span id="confState" class="send-state"></span><span class="spacer"></span><button id="confirmBtn" class="primary big">✅ 確認（我答好了）</button></footer>`;
+    <footer class="s-actions"><span id="confState" class="send-state"></span><b id="clueDone" class="clue-done-note hidden"></b><span class="spacer"></span><button id="confirmBtn" class="primary big">✅ 確認（我答好了）</button></footer>`;
   // 田字格：選對線索以後那一格才能寫
   const P = `rooms/${room}/ink/${k}/${S.sid}`;
   const mine = Array.from({ length: n }, () => ({ s: [], t: [] }));
@@ -172,26 +172,33 @@ async function renderAnswer() {
 function drawClue() {
   const c = S.cur, box = $('#clue');
   if (!box) return;
-  const ti = activeTi(), n = c.clue.steps.length, cl = c.clue;
-  if (ti < 0) { box.innerHTML = '<div class="clue-done">✓ 線索都完成了，把字寫在田字格裡。</div>'; return; }
+  const n = c.clue.steps.length, cl = c.clue;
+  // 全部選對以後：線索池留著讓學生看著寫，選對的卡片標亮；提示文字放在下面框外
+  const allDone = activeTi() < 0;
+  const ti = allDone ? Math.min(n - 1, Math.max(0, S.view ?? 0)) : activeTi();
   const st = stepOf(ti);
+  const okSet = allDone ? (st.ok || []) : [];
+  const cls = i => (allDone ? (okSet.includes(i) ? 'on ok' : 'ro') : (S.picks.includes(i) ? 'on' : ''));
+  const dp = i => (allDone ? '' : `data-pick="${i}"`);
+  const dn = $('#clueDone');
+  if (dn) { dn.textContent = allDone ? '✓ 線索都選對了，看著線索把字寫在田字格裡' : ''; dn.classList.toggle('hidden', !allDone); }
   // 多字題：學生可以自己選先做哪一個字
   const tabs = n > 1 ? `<div class="ti-tabs">${Array.from({ length: n }, (_, i) => `<button data-ti-go="${i}" class="${i === ti ? 'on' : ''} ${stepOf(i).done ? 'done' : ''}">${numMark(i)}${stepOf(i).done ? '✓' : ''}</button>`).join('')}</div>` : '';
-  const head = `${tabs}<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
+  const head = `${tabs}<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${allDone ? (cl.kind === 'pool' ? '這個字用到的部件（亮起來的）' : cl.kind === 'pick' ? '你選的字' : '你選的部首') : cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
   let body = '';
   if (cl.kind === 'pool') {
-    body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${cardSvg(cd)}</button>`).join('')}</div>`;
+    body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${cls(i)}" ${dp(i)}>${cardSvg(cd)}</button>`).join('')}</div>`;
   } else if (cl.kind === 'pick') {
-    body = `<div class="opts">${cl.opts[ti].map((ch, i) => `<button class="opt kai ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${esc(ch)}</button>`).join('')}</div>`;
+    body = `<div class="opts">${cl.opts[ti].map((ch, i) => `<button class="opt kai ${cls(i)}" ${dp(i)}>${esc(ch)}</button>`).join('')}</div>`;
   } else {
-    body = `<div class="rad-row"><div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cl.cards[ti].map((cd, i) => `<button class="card ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${cardSvg(cd)}</button>`).join('')}</div></div>
+    body = `<div class="rad-row"><div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cl.cards[ti].map((cd, i) => `<button class="card ${cls(i)}" ${dp(i)}>${cardSvg(cd)}</button>`).join('')}</div></div>
       <div class="meaning ${c.mean ? '' : 'hidden'}">💡 部首${esc(cl.meaning[ti] || '')}</div>`;
   }
-  box.innerHTML = `${head}${body}<div class="clue-act"><button class="primary big" id="chk">確定</button>
+  box.innerHTML = allDone ? `${head}${body}` : `${head}${body}<div class="clue-act"><button class="primary big" id="chk">確定</button>
     <span id="clueMsg" class="clue-msg">${st.tries ? `再想想看（已經試 ${st.tries} 次）` : ''}</span>
     ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
-  app.querySelectorAll('#cells .cell-box').forEach((el, i) => el.classList.toggle('focus', i === ti));
+  app.querySelectorAll('#cells .cell-box').forEach((el, i) => el.classList.toggle('focus', !allDone && i === ti));
   fitCards(box);
   // 版面還在排的時候量到的大小可能不準：排好後再算一次，畫面大小改變（轉向、縮放）也重算
   requestAnimationFrame(() => requestAnimationFrame(() => fitCards(box)));
@@ -280,7 +287,8 @@ app.addEventListener('click', async e => {
   const go = e.target.closest('[data-ti-go], .s-stem .tg, .cell-box.waiting');
   if (go && S.cur?.phase === 'answering' && S.cur.clue.steps.length > 1) {
     const i = go.dataset.tiGo != null ? Number(go.dataset.tiGo) : go.classList.contains('tg') ? Number(go.dataset.ti) : [...$('#cells').querySelectorAll('.cell-box')].indexOf(go);
-    if (i >= 0 && !stepOf(i).done && i !== activeTi()) { S.focus = i; S.picks = []; drawClue(); }
+    if (i >= 0 && activeTi() < 0) { S.view = i; drawClue(); }
+    else if (i >= 0 && !stepOf(i).done && i !== activeTi()) { S.focus = i; S.picks = []; drawClue(); }
     return;
   }
   const c = S.cur;
@@ -301,7 +309,7 @@ app.addEventListener('click', async e => {
     const ti = activeTi();
     const st = { ...stepOf(ti) };
     const ok = (await checkCode(c.clue.salt, S.picks)) === c.clue.chk[ti];
-    if (ok) { st.done = true; st.first = !st.tries; st.tries = st.tries || 0; beep(true); }
+    if (ok) { st.done = true; st.first = !st.tries; st.tries = st.tries || 0; st.ok = [...S.picks].sort((a, b) => a - b); S.view = ti; beep(true); }
     else { st.tries = (st.tries || 0) + 1; st.wrong = { ...(st.wrong || {}), [st.tries]: [...S.picks].sort((a, b) => a - b).join('+') }; beep(false); }
     S.sel[ti] = st;
     S.picks = [];
@@ -313,7 +321,7 @@ app.addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('#giveUp')) {
-    const ti = activeTi();
+    const ti = activeTi(); S.view = ti;
     const st = { ...stepOf(ti), done: true, first: false, gaveUp: true };
     S.sel[ti] = st;
     S.db.set(`rooms/${room}/sel/${c.key}/${S.sid}/${ti}`, st);
