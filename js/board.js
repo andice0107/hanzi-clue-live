@@ -52,7 +52,7 @@ function renderSetup() {
   app.className = 'b-setup';
   const s = S.set, b = S.bank, cnt = counts(b);
   const miss = missingChars();
-  app.innerHTML = `<header class="b-top"><h1>部件線索同步書寫・大屏</h1><span class="spacer"></span><a class="btn" href="./">回首頁</a></header>
+  app.innerHTML = `<header class="b-top"><h1>部件線索同步書寫・大屏</h1><span class="spacer"></span><a class="btn" href="docs/使用說明.html" target="_blank">📖 使用說明</a><a class="btn" href="./">回首頁</a></header>
   <main class="setup-grid">
     <section class="pcard wide">
       <h2>① 題庫</h2>

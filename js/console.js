@@ -62,6 +62,7 @@ export function moreHtml(c, local = {}, board = false) {
     ${B('theme', `🎨 主題：${esc(local.themeName || '')}`)}
     ${B('sheet', '📄 答案單', { dis: board && !local.sheetOk })}
     ${B('save', '💾 存檔')}
+    <a class="btn" href="docs/使用說明.html" target="_blank">📖 使用說明</a>
     ${board ? '' : B('finish', '提早結束', { cls: 'danger', dis: !c || c.phase === 'finished' })}
     ${B('more', '▴ 收起')}`;
 }
