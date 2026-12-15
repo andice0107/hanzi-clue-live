@@ -86,7 +86,7 @@ button.opt.on { border-color: var(--warn); background: var(--sel-bg); }
 .toolbar button { font-size: calc(1.1rem * var(--tb-scale, 1)); padding: .45em .7em; }
 .b-main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr); }
 .stage { overflow: auto; padding: .5em 1.2em; border-bottom: 2px solid var(--line); display: flex; flex-direction: column; gap: .5em; }
-.stage-stem .stem { font-size: clamp(2.6rem, 6vw, 5.5rem); justify-content: center; }
+.stage-stem .stem { font-size: clamp(2.6rem, 6vw, 5.5rem); justify-content: flex-start; }
 .stage-body { flex: 1; min-height: 0; display: flex; gap: 1.5em; align-items: center; justify-content: center; }
 .stage-clue { width: 100%; }
 .cards.board .card, .rad-row.board .card { width: clamp(90px, 9vw, 160px); height: clamp(90px, 9vw, 160px); }
@@ -159,7 +159,7 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .s-timer.paused { font-size: 1.3rem; color: var(--muted); }
 .s-msg { flex: 1; display: grid; place-items: center; font-size: 2rem; font-weight: 700; text-align: center; padding: 16px; }
 .s-stem { flex: none; padding: .4em 1em; border-bottom: 1px solid var(--line); }
-.s-stem .stem { font-size: clamp(2.2rem, 6vw, 4rem); justify-content: center; }
+.s-stem .stem { font-size: clamp(2.2rem, 6vw, 4rem); justify-content: flex-start; }
 .s-work { flex: 1; min-height: 0; display: flex; gap: .8em; padding: .6em; }
 .lefty .s-work { flex-direction: row-reverse; }
 .s-clue { flex: 1 1 50%; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: .5em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .6em; }
@@ -249,3 +249,16 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .more-wrap { display: inline-flex; }
 .more-wrap.open { position: absolute; right: 1em; top: 100%; z-index: 30; flex-direction: column; gap: .3em; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .5em; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 .mj-btns { display: flex; flex-direction: column; gap: .3em; }
+
+/* 一題要寫好幾個字：田字格放大，題目、部件池、選項縮小 */
+.multi .s-stem .stem { font-size: clamp(1.6rem, 3.4vw, 2.6rem); }
+.multi .s-stem { padding: .2em .8em; }
+.multi .s-clue { flex: 0 1 32%; }
+.multi .s-write { flex: 1 1 68%; }
+.multi .s-clue .clue-head { font-size: 1.05rem; }
+.multi .s-clue .cards { gap: 8px; }
+.multi .s-clue .cards .card, .multi .s-clue .rad-row .card, .multi .s-clue button.card { width: clamp(54px, 6vw, 92px); height: clamp(54px, 6vw, 92px); padding: 5px; border-width: 2px; border-radius: 12px; }
+.multi .s-clue .opt { font-size: clamp(1.8rem, 4vw, 3rem); }
+.multi .s-clue .meaning { font-size: 1.1rem; }
+.multi .s-clue .plus { font-size: 1.6rem; }
+@media (max-width: 760px), (orientation: portrait) { .multi .s-clue { flex: 0 1 auto; max-height: 34%; } }

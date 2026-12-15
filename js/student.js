@@ -125,7 +125,7 @@ async function renderAnswer() {
   S.picks = [];
   const q = fromPublic(c.q);
   const n = c.clue.steps.length;
-  app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''}`;
+  app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''} ${n > 1 ? 'multi' : ''}`;
   app.innerHTML = `${header()}
     <section class="s-stem">${stemHtml(q, { active: activeTi() })}</section>
     <section class="s-work">
