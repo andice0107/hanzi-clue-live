@@ -147,7 +147,7 @@ async function init() {
   const R = `rooms/${S.room}`;
   S.db.on(`rooms/${troom}/sec`, v => { S.sec = v || {}; renderAnswer(); });
   S.db.on(`rooms/${troom}/plan`, v => { S.plan = v ? (Array.isArray(v) ? v : Object.values(v)) : []; renderAnswer(); });
-  S.db.on(`${R}/meta`, v => { S.meta = v || {}; });
+  S.db.on(`${R}/meta`, v => { S.meta = v || {}; applyTheme(S.meta.theme || 'dark'); render(); });
   S.db.on(`${R}/students`, v => { S.students = v || {}; renderWall(); });
   S.db.on(`${R}/pen`, v => { S.pen = v || {}; renderWall(); });
   S.db.on(`${R}/cur`, v => { S.cur = v; if (v?.key) watch(v.key); render(); });

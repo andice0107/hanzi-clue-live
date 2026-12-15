@@ -334,7 +334,8 @@ function layoutCells(container, n) {
   const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
   const W = container.clientWidth - padX, H = container.clientHeight;
   if (!W || !H) return;
-  const toolH = 52, gap = parseFloat(cs.columnGap) || 12;
+  const tools = container.querySelector('.cell-tools');
+  const toolH = (tools ? tools.offsetHeight : 48) + 4 + 26, gap = parseFloat(cs.columnGap) || 12;
   const side = parseFloat(container.dataset.side) || 0; // 田字格右邊留給注音的寬度（格子的幾倍）
   let best = { cols: n, size: 0 };
   for (let cols = 1; cols <= n; cols++) {

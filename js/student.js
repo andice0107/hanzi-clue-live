@@ -237,17 +237,22 @@ function fitCards(box) {
       const sz = Math.min(cap, (budget - gap * (cols - 1 + (rest ? 1 : 0))) / (cols + half), H > 0 ? (H - gap * (nRows - 1)) / nRows : cap);
       if (sz > best.s + 0.5) best = { s: sz, cols };
     }
-    s = Math.max(44, Math.floor(best.s));
+    s = Math.max(28, Math.floor(best.s));
     box.style.width = Math.max(220, best.cols * s + gap * (best.cols - 1) + (rest ? s * half + gap : 0) + padX + 2) + 'px';
     const pl = box.querySelector('.plus');
     if (pl) { pl.style.width = Math.round(s * half) + 'px'; pl.style.fontSize = Math.round(s * .4) + 'px'; pl.style.textAlign = 'center'; }
   }
   for (const c of box.querySelectorAll('.cards, .opts')) c.style.gap = gap + 'px';
-  for (const el of [...items, ...(rest ? [rest] : [])]) {
-    el.style.width = el.style.height = s + 'px';
-    if (el.classList.contains('opt')) el.style.fontSize = Math.round(s * .64) + 'px';
-    else el.style.padding = Math.round(s * .08) + 'px';
-  }
+  const apply = sz => {
+    for (const el of [...items, ...(rest ? [rest] : [])]) {
+      el.style.width = el.style.height = sz + 'px';
+      if (el.classList.contains('opt')) el.style.fontSize = Math.round(sz * .64) + 'px';
+      else el.style.padding = Math.round(sz * .08) + 'px';
+    }
+  };
+  apply(s);
+  // 保證不會出現捲軸：還是放不下就再縮小一點
+  while (box.scrollHeight > box.clientHeight + 1 && s > 28) { s -= 3; apply(s); }
 }
 
 // 確認：通知老師已經答好，並且把自己的答案遮起來（選線索和田字格都遮）

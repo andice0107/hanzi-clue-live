@@ -305,3 +305,26 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 /* 螢幕不夠寬時，大屏最上面那一列先拿掉工具名稱，讓「加入」留在同一列 */
 @media (max-width: 1500px) { .b-class .b-top .title { display: none; } .b-class .b-top { gap: .5em; } }
 .s-work.hug .meaning { font-size: clamp(1rem, 1.3vw, 1.3rem); padding: .2em .6em; }
+
+/* ===== 學生端：所有大小都跟著螢幕「高度」縮放，矮螢幕（筆電、Mac）也不用調瀏覽器比例 ===== */
+.s-top { padding: .2em .9em; font-size: min(1.2rem, 3vh); }
+.s-timer { font-size: min(2rem, 5vh); }
+.s-stem { padding: .2em 1em; }
+.s-stem .stem { font-size: min(clamp(2.2rem, 6vw, 4rem), 7.5vh); }
+.multi .s-stem .stem { font-size: min(clamp(1.6rem, 3.4vw, 2.6rem), 5vh); }
+.s-work { padding: .4em .6em; gap: .6em; }
+.s-clue { padding: .4em; gap: .3em; overflow: hidden; }
+.clue-head { font-size: min(1.2rem, 2.9vh); }
+.multi .s-clue .clue-head { font-size: min(1.05rem, 2.6vh); }
+.clue-act { gap: .5em; }
+.clue-act button.big { font-size: min(1.2rem, 2.9vh); padding: .35em 1.1em; }
+.clue-msg { font-size: min(1.1rem, 2.6vh); }
+.cell-tools { height: min(48px, 6.5vh); }
+.cell-tools button { font-size: min(1.05rem, 2.4vh); }
+.cell-tools button span { font-size: min(.72rem, 1.7vh); }
+.cell-box.waiting::after { font-size: min(1rem, 2.3vh); }
+.s-actions { padding: .25em .8em; }
+.s-actions button.big { font-size: min(1.2rem, 2.8vh); padding: .35em 1.1em; }
+.send-state { font-size: min(1.1rem, 2.6vh); }
+.pen-off { font-size: min(1.2rem, 2.8vh); padding: .2em; }
+.s-work.hug .meaning { font-size: min(1.2rem, 2.6vh); }

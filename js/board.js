@@ -269,7 +269,8 @@ async function createRoom() {
   S.code = String(Math.floor(1000 + Math.random() * 9000));
   const salt = randomString(8);
   const R = `rooms/${S.room}`, T = `rooms/${S.troom}`;
-  S.theme = 'dark';
+  S.theme = S.set.theme || 'dark';
+  applyTheme(S.theme);
   S.meta = { codeHash: await sha256(salt + S.code), salt, created: S.db.now(), theme: S.set.theme, sound: S.set.sound };
   await S.db.set(`${R}/meta`, S.meta);
   await S.db.set(`${R}/pen`, { all: true });
@@ -280,6 +281,8 @@ async function createRoom() {
   S.db.onDisconnectRemove(R);
   S.db.onDisconnectRemove(T);
   S.db.on(`${R}/students`, v => { S.students = v || {}; renderWall(); renderTop(); });
+  // 主題只認雲端教室裡的 meta/theme：大屏、手持、學生一起換
+  S.db.on(`${R}/meta/theme`, v => { if (!v) return; S.theme = v; S.meta.theme = v; applyTheme(v); if (!$('#wall')) return; renderTop(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage(); });
   S.db.on(`${R}/pen`, v => { S.pen = v || {}; renderWall(); });
   S.db.on(`${T}/cmd`, v => { if (v && v.a) { S.db.remove(`${T}/cmd`); exec(v.a, v.v, true); } });
 }
