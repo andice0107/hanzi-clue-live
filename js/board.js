@@ -28,7 +28,7 @@ const S = {
   db: null, set: loadSettings(), fallback: loadFallback(), bank: null, map: null, mapErr: null,
   room: null, troom: null, code: null, plan: [], built: {}, idx: -1,
   cur: null, students: {}, sel: {}, ink: {}, marks: {}, pre: {}, pen: {}, meta: {},
-  masked: true, unmasked: new Set(), joinOpen: (() => { try { return !!localStorage.getItem('hcl-join-open'); } catch { return false; } })(), subs: [], ani: null, tts: 'stopped', resume: null,
+  masked: true, unmasked: new Set(), joinOpen: false, subs: [], ani: null, tts: 'stopped', resume: null,
 };
 window.__hcl = S; // 測試用
 
@@ -380,7 +380,7 @@ async function exec(a, v, fromRemote = false) {
     case 'scores': return fromRemote ? null : showScores();
     case 'roster': return fromRemote ? null : showRoster();
     case 'join': return showJoin();
-    case 'joinFold': S.joinOpen = !S.joinOpen; try { localStorage.setItem('hcl-join-open', S.joinOpen ? '1' : ''); } catch { /* */ } renderTop(); return;
+    case 'joinFold': S.joinOpen = !S.joinOpen; renderTop(); return;
     case 'teacherqr': return showTeacherQr();
     case 'sheet': return fromRemote ? null : openSheet();
     case 'save': return saveProgress();
@@ -418,6 +418,17 @@ function renderTop() {
     <button data-a="sound">${S.meta.sound !== false ? '🔔 學生音效：開' : '🔕 學生音效：關'}</button>
     ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><button data-a="joinFold" title="收起 QR code">▴ 收起</button></span>`
       : `<button data-a="joinFold" class="join-fold">📱 加入　認證碼 <b>${S.code}</b> ▾</button>`}`;
+  if (S.joinOpen) autoFold();
+}
+// 可以收折的東西：滑鼠離開一秒後自動收起（也可以按「收起」手動收）
+let foldTimer = null;
+function autoFold() {
+  const box = $('.mini-join');
+  if (!box) return;
+  const arm = () => { clearTimeout(foldTimer); foldTimer = setTimeout(() => { if (S.joinOpen && !box.matches(':hover')) { S.joinOpen = false; renderTop(); } }, 1000); };
+  box.addEventListener('pointerenter', () => clearTimeout(foldTimer));
+  box.addEventListener('pointerleave', arm);
+  arm();
 }
 function renderTools() {
   const el = $('#tools'); if (!el) return;
