@@ -141,7 +141,7 @@ function updateAiReq() {
   if (!ta) return;
   const list = missingChars().filter(m => S.fallback[m.ch] === 'ai' || !m.hasOpts).map(m => m.ch);
   $('.ai-req').classList.toggle('hidden', !list.length);
-  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後再合併到 GitHub（andice0107/hanzi-component-detective）的 hanzi_parts_strokes.json；如果你不能上傳 GitHub，就把合併好的完整 json 檔給我。`;
+  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後再合併到 GitHub（andice0107/hanzi-component-detective）的 hanzi_parts_strokes.json；如果你不能上傳 GitHub，就把合併好的完整 json 檔給我。合併完成後請告訴我，我重新整理出題工具的網頁，就能用部件池（字根組字）出這些字。`;
 }
 function usedSet() { try { return new Set(JSON.parse(sessionStorage.getItem('hcl-used-' + (S.bank?.title || '')) || '[]')); } catch { return new Set(); } }
 function updatePlanInfo() {
