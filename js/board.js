@@ -107,7 +107,7 @@ function renderSetup() {
       <h2>⑤ 畫面與聲音</h2>
       <label class="row">學生畫面主題 <select id="theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${v}</option>`).join('')}</select>（大屏一開始是護眼深色；上課中按「☰ 更多功能 → 🎨 主題」可以隨時換，大屏和學生畫面一起換）</label>
       <label class="row"><input type="checkbox" id="zy" ${s.zy ? 'checked' : ''}> 題幹一開始就顯示注音（上課時可以隨時開關）</label>
-      <label class="row"><input type="checkbox" id="mean" ${s.mean ? 'checked' : ''}> 選部首一開始就顯示部首意義</label>
+      <label class="row"><input type="checkbox" id="mean" ${s.mean ? 'checked' : ''}> 選部首、部件池一開始就顯示部首意義</label>
       <label class="row"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}> 學生平板播放音效（選對、選錯的提示聲）</label>
       <div class="row tts">${TTS.voiceControlsHtml()}</div>
     </section>
@@ -502,7 +502,7 @@ function renderStage() {
 // 大屏上的線索：和學生看到的一樣，不標答案
 function clueBoardHtml(c) {
   const cl = c.clue, n = cl.steps.length;
-  if (cl.kind === 'pool') return `<div class="cards board">${cl.cards.map(cd => `<div class="card">${cardSvg(cd)}</div>`).join('')}</div>`;
+  if (cl.kind === 'pool') return `<div class="cards board">${cl.cards.map(cd => `<div class="card">${cardSvg(cd)}</div>`).join('')}</div>${c.mean && (cl.meaning || []).some(Boolean) ? `<div class="meaning-list">${cl.meaning.map((m, ti) => m ? `<div class="meaning">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}💡 部首${esc(m)}</div>` : '').join('')}</div>` : ''}`;
   if (cl.kind === 'pick') return cl.opts.map((o, ti) => `<div class="opts board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}${o.map(ch => `<div class="opt kai">${esc(ch)}</div>`).join('')}</div>`).join('');
   return cl.cards.map((cards, ti) => `<div class="rad-row board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}<div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cards.map(cd => `<div class="card">${cardSvg(cd)}</div>`).join('')}</div>${c.mean ? `<div class="meaning">💡 部首${esc(cl.meaning[ti] || '')}</div>` : ''}</div>`).join('');
 }

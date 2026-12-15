@@ -348,3 +348,6 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 /* 田字格區不能被格子本身撐大（直式畫面兩個字時會撐出畫面） */
 .s-app .s-write { min-height: 0; }
 .s-app .s-write #cells { overflow: hidden; }
+/* 部件池的部首意義（大屏） */
+.stage-clue .meaning-list { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; margin-top: 10px; flex: none; }
+.stage-clue .meaning-list .meaning { flex: 1 1 0; min-width: 14em; width: auto; }

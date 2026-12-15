@@ -42,7 +42,7 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
     </div>
     <div class="tb-group">
       ${B('zy', `注音：${c && c.zy !== false ? '開' : '關'}`, { on: c && c.zy !== false, dis: !has })}
-      ${B('mean', `部首意義：${c && c.mean ? '開' : '關'}`, { on: c && c.mean, dis: !has || c.clue?.kind !== 'radical' })}
+      ${B('mean', `部首意義：${c && c.mean ? '開' : '關'}`, { on: c && c.mean, dis: !has || !['radical', 'pool'].includes(c.clue?.kind) || !(c.clue?.meaning || []).some(Boolean) })}
       ${B('speak', local.tts === 'playing' ? '⏸ 暫停唸' : local.tts === 'paused' ? '▶ 接著唸' : '🔊 讀題', { dis: !has })}
       ${B('mask', local.masked ? '👀 全開作答' : '🙈 全遮作答', { dis: !has })}
       ${B('pen', `全班畫筆：${c && c.penAll === false ? '關' : '開'}`, { dis: !has, cls: c && c.penAll === false ? 'warn' : '' })}

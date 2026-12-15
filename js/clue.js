@@ -1,6 +1,7 @@
 // 線索產生（只在大屏執行）：部件池、選字、選部首
 // 部件卡用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes）的做法：從教育部標準筆劃取出那幾筆畫成卡片。
 import { shuffle, sha256, randomString } from './util.js';
+import { radicalOf } from './radicals.js';
 import { partsOf, makeCard, pickPartDistractors, radicalPart, pickRadicalDistractors, charData } from './strokes.js';
 
 export const POOL_CAP = 12;
@@ -69,6 +70,8 @@ export async function buildClue(map, q, settings, fallback = {}) {
       sec.answers.push(ids);
     }
     sec.labels = pub.cards.map(c => c.label);
+    // 部件池也可以開「部首意義」：幫學生找出哪一張部件是部首（只給意義，不給部首字）
+    pub.meaning = q.targets.map(t => radicalOf(t)?.meaning || '');
   } else if (clue === 'pick') {
     pub.opts = [];
     for (const t of q.targets) {

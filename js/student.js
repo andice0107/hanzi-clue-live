@@ -188,7 +188,8 @@ function drawClue() {
   const head = `${tabs}<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${allDone ? (cl.kind === 'pool' ? '這個字用到的部件（亮起來的）' : cl.kind === 'pick' ? '你選的字' : '你選的部首') : cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
   let body = '';
   if (cl.kind === 'pool') {
-    body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${cls(i)}" ${dp(i)}>${cardSvg(cd)}</button>`).join('')}</div>`;
+    body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${cls(i)}" ${dp(i)}>${cardSvg(cd)}</button>`).join('')}</div>
+      ${cl.meaning?.[ti] ? `<div class="meaning ${c.mean ? '' : 'hidden'}">💡 部首${esc(cl.meaning[ti])}</div>` : ''}`;
   } else if (cl.kind === 'pick') {
     body = `<div class="opts">${cl.opts[ti].map((ch, i) => `<button class="opt kai ${cls(i)}" ${dp(i)}>${esc(ch)}</button>`).join('')}</div>`;
   } else {
