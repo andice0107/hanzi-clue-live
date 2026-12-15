@@ -1,0 +1,329 @@
+import { openDb } from './db.js';
+import { $, esc, sha256, ID_PATTERN, stripNonAlnum } from './util.js';
+import { buildCells, cellData, paintInkThumb } from './ink.js';
+import { applyTheme } from './theme.js';
+import { stemHtml, fromPublic, numMark, zv } from './bank.js';
+import { cardSvg, strokeAnimation } from './strokes.js';
+import { checkCode } from './clue.js';
+import { fmtSec, throttleTail } from './console.js';
+
+const app = $('#app');
+const room = new URLSearchParams(location.search).get('r');
+const JOIN_KEY = 'hcl-join';
+const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
+
+// ---------- 音效（老師可以統一關掉） ----------
+let actx = null;
+function beep(ok) {
+  if (S.meta.sound === false) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime;
+    o.type = ok ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(ok ? 660 : 220, t);
+    if (ok) o.frequency.setValueAtTime(880, t + 0.12);
+    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    o.start(t); o.stop(t + 0.36);
+  } catch { /* 沒有音效也沒關係 */ }
+}
+
+// ---------- 加入 ----------
+function renderJoin(msg = '') {
+  app.className = 's-app center';
+  app.innerHTML = `<form id="joinForm" class="join-form">
+    <h1>加入練習</h1>
+    <label>認證碼<input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="看老師的大螢幕"></label>
+    <label>你的代號（英文或數字）<input id="sid" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="例如 A01"></label>
+    <div class="hand-pick"><span>你用哪一隻手寫字？</span>
+      <label><input type="radio" name="hand" value="right" checked> ✋ 右手</label>
+      <label><input type="radio" name="hand" value="left"> 🤚 左手</label></div>
+    <div class="err">${esc(msg)}</div>
+    <button class="primary big" type="submit">加入</button>
+  </form>`;
+  const sidIn = $('#sid');
+  const clean = () => { const v = stripNonAlnum(sidIn.value); if (v !== sidIn.value) sidIn.value = v; };
+  sidIn.addEventListener('input', e => { if (!e.isComposing) clean(); });
+  sidIn.addEventListener('compositionend', clean);
+  $('#code').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+  $('#joinForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    clean();
+    const code = $('#code').value.trim(), sid = sidIn.value.trim();
+    const hand = app.querySelector('input[name=hand]:checked').value;
+    if (!ID_PATTERN.test(sid)) return renderJoin('代號只能用英文字母或數字。');
+    const meta = await S.db.get(`rooms/${room}/meta`);
+    if (!meta) return renderJoin('找不到這個教室，請重新掃描 QR code。');
+    if (await sha256(meta.salt + code) !== meta.codeHash) return renderJoin('認證碼不對，請再看一次老師的大螢幕。');
+    if (await S.db.get(`rooms/${room}/kicked/${sid}`)) return renderJoin('這個代號不能加入，請問老師。');
+    const existing = await S.db.get(`rooms/${room}/students/${sid}`);
+    if (!existing && meta.locked) return renderJoin('老師已經鎖住教室，新的人不能加入。請舉手告訴老師。');
+    if (existing && existing.online !== false && S.db.mode === 'firebase') return renderJoin('這個代號已經有人在用了，請換一個。');
+    await join(sid, hand, existing);
+  });
+}
+
+async function join(sid, hand, existing) {
+  S.sid = sid; S.hand = hand || existing?.hand || 'right';
+  sessionStorage.setItem(JOIN_KEY, JSON.stringify({ room, sid, hand: S.hand }));
+  const P = `rooms/${room}/students/${sid}`;
+  const joinedAt = existing?.joinedAt || S.db.now();
+  S.db.onConnected(async ok => {
+    if (!ok) return;
+    await S.db.set(P, { joinedAt, online: true, hand: S.hand });
+    S.db.onDisconnectSet(`${P}/online`, false);
+  });
+  S.db.on(`rooms/${room}/meta`, v => {
+    if (!v) { S.cur = { phase: 'closed' }; render(true); return; }
+    S.meta = v;
+    applyTheme(v.theme || 'dark');
+  });
+  S.db.on(`rooms/${room}/kicked/${sid}`, v => { if (v) { sessionStorage.removeItem(JOIN_KEY); S.cur = { phase: 'kicked' }; render(true); } });
+  S.db.on(`rooms/${room}/pen`, v => { S.pen = v; lockState(); });
+  S.db.on(`rooms/${room}/cur`, v => { if (S.cur?.phase === 'kicked') return; S.cur = v; render(); });
+}
+
+// ---------- 狀態 ----------
+const penAllowed = () => { const p = S.pen || {}; const mine = p.by ? p.by[S.sid] : undefined; return mine ?? p.all ?? true; };
+const timeUp = () => { const c = S.cur; return !!(c && c.endsAt && S.db.now() >= c.endsAt); };
+const canAnswer = () => { const c = S.cur; return !!(c && c.phase === 'answering' && c.open && !timeUp() && penAllowed()); };
+const key = () => S.cur.key;
+const stepOf = ti => S.sel[ti] || S.sel[String(ti)] || {};
+const activeTi = () => { const n = S.cur.clue.steps.length; for (let i = 0; i < n; i++) if (!stepOf(i).done) return i; return -1; };
+
+function header() {
+  const c = S.cur || {};
+  return `<header class="s-top"><span class="who">${esc(S.sid || '')}</span>
+    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題` : ''}</span><span id="sTimer" class="s-timer"></span></header>`;
+}
+
+function render(force = false) {
+  const c = S.cur;
+  const phase = c?.phase || 'waiting';
+  const sig = `${phase}|${c?.key}|${phase === 'revealed' ? c.reveal?.chars?.join('') : ''}`;
+  showOverlay();
+  document.body.classList.toggle('nozy', c && c.zy === false);
+  if (!force && sig === S.sig) { lockState(); syncMeaning(); followAni(); return; }
+  S.sig = sig;
+  S.unsubs.forEach(f => f()); S.unsubs = [];
+  if (S.ani) { S.ani.stop(); S.ani = null; }
+  S.cells = null;
+  if (phase === 'answering') renderAnswer();
+  else if (phase === 'revealed') renderReveal();
+  else if (phase === 'finished') renderFinal();
+  else if (phase === 'closed') msg('老師已經關閉這個教室。');
+  else if (phase === 'kicked') msg('老師請你先離開這個教室。');
+  else msg('等老師出題…');
+}
+function msg(t) { app.className = 's-app'; app.innerHTML = `${header()}<main class="s-msg"><div>${esc(t)}</div></main>`; }
+
+// ---------- 作答 ----------
+async function renderAnswer() {
+  const c = S.cur, k = c.key;
+  S.sel = (await S.db.get(`rooms/${room}/sel/${k}/${S.sid}`)) || {};
+  if (S.cur.key !== k) return;
+  S.picks = [];
+  const q = fromPublic(c.q);
+  const n = c.clue.steps.length;
+  app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''}`;
+  app.innerHTML = `${header()}
+    <section class="s-stem">${stemHtml(q, { active: activeTi() })}</section>
+    <section class="s-work">
+      <div class="s-clue" id="clue"></div>
+      <div class="s-write"><div class="cell-labels">${Array.from({ length: n }, (_, i) => `<span>${n > 1 ? numMark(i) : ''}${zv(c.q.zy[i])}</span>`).join('')}</div><div id="cells"></div></div>
+    </section>
+    <div id="lockMsg" class="pen-off hidden"></div>`;
+  // 田字格：選對線索以後那一格才能寫
+  const P = `rooms/${room}/ink/${k}/${S.sid}`;
+  const mine = Array.from({ length: n }, () => ({ s: [], t: [] }));
+  const pushers = {};
+  S.cells = buildCells($('#cells'), n, {
+    own: 's', grid: true,
+    onChange: i => {
+      mine[i].s = S.cells[i].s;
+      const f = pushers[i] || (pushers[i] = throttleTail(st => S.db.set(`${P}/c/${i}/s`, st.length ? st : null), 250));
+      f(mine[i].s);
+    },
+  });
+  S.db.set(`${P}/n`, n);
+  let seen = [];
+  S.unsubs.push(S.db.on(`${P}/c`, v => {
+    for (let i = 0; i < n; i++) {
+      const raw = v ? v[i] : null, cd = cellData(raw);
+      if (!S.cells) return;
+      if (!mine[i].loaded) { mine[i].loaded = true; S.cells[i].s = cd.s; mine[i].s = cd.s; }
+      S.cells[i].setOther(cd.t);
+      if (raw && raw.clearS && raw.clearS > (seen[i] || 0)) { if (seen[i] !== undefined) { S.cells[i].wipeMine(); } seen[i] = raw.clearS; }
+      else if (seen[i] === undefined) seen[i] = (raw && raw.clearS) || 0;
+      S.cells[i].redraw();
+    }
+  }));
+  drawClue();
+  lockState();
+}
+
+function drawClue() {
+  const c = S.cur, box = $('#clue');
+  if (!box) return;
+  const ti = activeTi(), n = c.clue.steps.length, cl = c.clue;
+  if (ti < 0) { box.innerHTML = '<div class="clue-done">✓ 線索都完成了，把字寫在田字格裡。</div>'; return; }
+  const st = stepOf(ti);
+  const head = `<div class="clue-head">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}${cl.kind === 'pool' ? `點出這個字用到的部件（共 ${cl.steps[ti].need} 個）` : cl.kind === 'pick' ? '點出正確的字' : '這個字少了部首，點出正確的部首'}</div>`;
+  let body = '';
+  if (cl.kind === 'pool') {
+    body = `<div class="cards">${cl.cards.map((cd, i) => `<button class="card ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${cardSvg(cd)}</button>`).join('')}</div>`;
+  } else if (cl.kind === 'pick') {
+    body = `<div class="opts">${cl.opts[ti].map((ch, i) => `<button class="opt kai ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${esc(ch)}</button>`).join('')}</div>`;
+  } else {
+    body = `<div class="rad-row"><div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cl.cards[ti].map((cd, i) => `<button class="card ${S.picks.includes(i) ? 'on' : ''}" data-pick="${i}">${cardSvg(cd)}</button>`).join('')}</div></div>
+      <div class="meaning ${c.mean ? '' : 'hidden'}">💡 部首${esc(cl.meaning[ti] || '')}</div>`;
+  }
+  box.innerHTML = `${head}${body}<div class="clue-act"><button class="primary big" id="chk">確定</button>
+    <span id="clueMsg" class="clue-msg">${st.tries ? `再想想看（已經試 ${st.tries} 次）` : ''}</span>
+    ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
+  app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
+}
+
+function syncMeaning() { const m = $('.meaning'); if (m) m.classList.toggle('hidden', !S.cur?.mean); }
+
+app.addEventListener('click', async e => {
+  const c = S.cur;
+  if (!c || c.phase !== 'answering') return;
+  const p = e.target.closest('[data-pick]');
+  if (p) {
+    if (!canAnswer()) return;
+    const i = Number(p.dataset.pick);
+    if (c.clue.kind === 'pool') { const at = S.picks.indexOf(i); if (at >= 0) S.picks.splice(at, 1); else S.picks.push(i); }
+    else S.picks = [i];
+    drawClue();
+    return;
+  }
+  if (e.target.closest('#chk')) {
+    if (!canAnswer() || !S.picks.length) return;
+    const ti = activeTi();
+    const st = { ...stepOf(ti) };
+    const ok = (await checkCode(c.clue.salt, S.picks)) === c.clue.chk[ti];
+    if (ok) { st.done = true; st.first = !st.tries; st.tries = st.tries || 0; beep(true); }
+    else { st.tries = (st.tries || 0) + 1; st.wrong = { ...(st.wrong || {}), [st.tries]: [...S.picks].sort((a, b) => a - b).join('+') }; beep(false); }
+    S.sel[ti] = st;
+    S.picks = [];
+    S.db.set(`rooms/${room}/sel/${c.key}/${S.sid}/${ti}`, st);
+    drawClue();
+    lockState();
+    if (!ok) { const m = $('#clueMsg'); if (m) { m.classList.add('shake'); } }
+    return;
+  }
+  if (e.target.closest('#giveUp')) {
+    const ti = activeTi();
+    const st = { ...stepOf(ti), done: true, first: false, gaveUp: true };
+    S.sel[ti] = st;
+    S.db.set(`rooms/${room}/sel/${c.key}/${S.sid}/${ti}`, st);
+    S.picks = [];
+    drawClue();
+    lockState();
+  }
+});
+
+function lockState() {
+  const c = S.cur;
+  if (!c || c.phase !== 'answering' || !S.cells) return;
+  const can = canAnswer();
+  S.cells.forEach((cell, i) => {
+    const ok = can && !!stepOf(i).done;
+    cell.setEnabled(ok);
+    cell.canvas.closest('.cell-box').classList.toggle('waiting', !stepOf(i).done);
+  });
+  const lm = $('#lockMsg');
+  const why = !c.open ? (c.pausedLeft != null ? '老師暫停了作答，請看大螢幕' : c.closed ? '作答時間結束了' : '請先看大螢幕，等老師開放作答') : timeUp() ? '時間到了' : !penAllowed() ? '老師暫停了你的作答，請看老師的說明' : '';
+  if (lm) { lm.textContent = why; lm.classList.toggle('hidden', !why); }
+  app.classList.toggle('locked', !can);
+}
+
+function tick() {
+  const el = $('#sTimer'), c = S.cur;
+  if (!el || !c) return;
+  if (c.phase !== 'answering') { el.textContent = ''; return; }
+  if (c.pausedLeft != null && !c.open) { el.textContent = '⏸ ' + fmtSec(c.pausedLeft / 1000); el.className = 's-timer paused'; return; }
+  if (!c.open) { el.textContent = ''; return; }
+  if (!c.endsAt) { el.textContent = '不限時'; el.className = 's-timer'; return; }
+  const left = (c.endsAt - S.db.now()) / 1000;
+  el.textContent = fmtSec(left);
+  el.className = 's-timer' + (left <= 10 ? ' urgent' : '');
+  if (left <= 0) lockState();
+}
+setInterval(tick, 250);
+
+// ---------- 公布答案 ----------
+async function renderReveal() {
+  const c = S.cur, r = c.reveal || {};
+  const q = fromPublic(c.q, r.chars);
+  const n = (r.chars || []).length;
+  app.className = 's-app revealed';
+  app.innerHTML = `${header()}
+    <section class="s-stem">${stemHtml(q, { revealed: true })}</section>
+    <section class="s-ani"><div id="ani" class="ani-box"></div><div class="ani-btns"><button id="aniSkip">⏭ 略過筆順</button><button id="aniReplay">🔁 再看一次</button></div></section>
+    <section class="s-mine"><div class="muted">你寫的字</div><div class="mine-cells">${Array.from({ length: n }, (_, i) => `<div class="mine-cell"><canvas data-i="${i}"></canvas><span class="mk" data-mk="${i}"></span></div>`).join('')}</div></section>`;
+  S.ani = strokeAnimation($('#ani'), r.strokes || []);
+  S.aniSeen = Math.max(c.ani?.skip || 0, c.ani?.replay || 0);
+  $('#aniSkip').onclick = () => S.ani && S.ani.skip();
+  $('#aniReplay').onclick = () => S.ani && S.ani.replay();
+  const ink = (await S.db.get(`rooms/${room}/ink/${c.key}/${S.sid}`)) || {};
+  for (const cv of app.querySelectorAll('.mine-cell canvas')) {
+    const i = Number(cv.dataset.i);
+    paintInkThumb(cv, { n: 1, c: [ink.c ? ink.c[i] : null] }, { grid: true });
+  }
+  S.unsubs.push(S.db.on(`rooms/${room}/marks/${c.key}/${S.sid}`, v => {
+    for (const el of app.querySelectorAll('[data-mk]')) {
+      const m = v ? v[el.dataset.mk] : undefined;
+      el.textContent = m === 1 ? '✓' : m === 0 ? '✗' : '';
+      el.className = 'mk ' + (m === 1 ? 'ok' : m === 0 ? 'bad' : '');
+    }
+  }));
+}
+function followAni() {
+  const a = S.cur?.ani;
+  if (!a || !S.ani) return;
+  if ((a.skip || 0) > S.aniSeen && (a.skip || 0) >= (a.replay || 0)) { S.aniSeen = a.skip; S.ani.skip(); }
+  else if ((a.replay || 0) > S.aniSeen) { S.aniSeen = a.replay; S.ani.replay(); }
+}
+
+// ---------- 老師投影某位同學的作答（不顯示代號） ----------
+async function showOverlay() {
+  const sh = S.cur?.show;
+  const sig = sh ? `${sh.key}|${sh.sid}` : '';
+  if (sig === S.showSig) return;
+  S.showSig = sig;
+  $('.show-ov')?.remove();
+  if (S.showUnsub) { S.showUnsub(); S.showUnsub = null; }
+  if (!sh) return;
+  const ov = document.createElement('div');
+  ov.className = 'show-ov';
+  ov.innerHTML = `<div class="show-title">📺 老師正在說明一位同學的作答</div><div class="show-cells"></div>`;
+  document.body.append(ov);
+  S.showUnsub = S.db.on(`rooms/${room}/ink/${sh.key}/${sh.sid}`, v => {
+    const n = (v && v.n) || 1, box = ov.querySelector('.show-cells');
+    if (box.children.length !== n) box.innerHTML = Array.from({ length: n }, () => '<canvas></canvas>').join('');
+    [...box.children].forEach((cv, i) => paintInkThumb(cv, { n: 1, c: [v && v.c ? v.c[i] : null] }, { grid: true }));
+  });
+}
+
+async function renderFinal() {
+  const s = await S.db.get(`rooms/${room}/scores/${S.sid}`);
+  app.className = 's-app';
+  app.innerHTML = `${header()}<main class="s-final">${s ? `<div class="muted">這次的成績</div>
+    <div class="final-row"><div><div class="final-score">${s.sel}</div><div class="muted">選線索</div></div><div><div class="final-score">${s.write}</div><div class="muted">寫字</div></div></div>
+    <div class="final-detail">一共 ${s.n} 個字</div>` : '<div>老師正在計算成績…</div>'}</main>`;
+}
+
+async function init() {
+  if (!room) { app.className = 's-app center'; app.innerHTML = '<div class="s-msg">請用平板掃描老師大螢幕上的 QR code。</div>'; return; }
+  S.db = await openDb();
+  const saved = JSON.parse(sessionStorage.getItem(JOIN_KEY) || 'null');
+  if (saved && saved.room === room && await S.db.get(`rooms/${room}/meta`)) {
+    const existing = await S.db.get(`rooms/${room}/students/${saved.sid}`);
+    if (existing && !(await S.db.get(`rooms/${room}/kicked/${saved.sid}`))) return join(saved.sid, saved.hand, existing);
+  }
+  renderJoin();
+}
+init();
