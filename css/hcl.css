@@ -222,3 +222,20 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .mini-join b { font-size: 1.5rem; letter-spacing: .1em; color: var(--warn); }
 .b-main.waiting { grid-template-rows: minmax(0, 1fr) 0; }
 .b-main.waiting .wall-wrap { display: none; }
+
+/* 田字格右邊的注音、確認遮蔽 */
+.s-write #cells { column-gap: 64px; padding-right: 64px; }
+.s-write .cell-box { position: relative; }
+.cell-zy { position: absolute; left: 100%; top: 0; margin-left: 8px; display: flex; flex-direction: column; align-items: center; gap: .2em; font-size: 4.2rem; }
+.cell-zy b { font-size: 1.4rem; }
+.cell-zy .zv { font-size: .42em; margin: 0; }
+.s-work { position: relative; }
+.conf-cover { display: none; position: absolute; inset: 0; z-index: 5; border-radius: var(--radius); font-size: 1.8rem; font-weight: 800; line-height: 1.6;
+  background: repeating-linear-gradient(45deg, var(--mask-a), var(--mask-a) 14px, var(--mask-b) 14px, var(--mask-b) 28px); color: var(--text); border: 3px solid var(--good); }
+.conf-cover span { font-size: 1.2rem; font-weight: 600; }
+.confirmed .conf-cover { display: block; }
+.s-actions { flex: none; display: flex; align-items: center; gap: .6em; padding: .5em .8em; background: var(--panel); border-top: 1px solid var(--line); }
+.send-state { font-weight: 700; color: var(--good); font-size: 1.2rem; }
+.tb-more.open { background: var(--panel-2); border-radius: 12px; padding: .2em .3em; }
+.chip.conf { font-size: .9rem; }
+.conf-count { color: var(--good); }

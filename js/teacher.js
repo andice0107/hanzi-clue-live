@@ -1,10 +1,10 @@
 // 老師手持裝置：遙控器＋看答案（答案、選項來源只出現在這裡）
 import { openDb } from './db.js';
 import { $, esc, showModal } from './util.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, THEMES } from './theme.js';
 import { CLUES, stemHtml, fromPublic, numMark } from './bank.js';
 import { cardSvg } from './strokes.js';
-import { toolbarHtml, gridHtml, paintThumbs, openCollab, collabRefresh, fmtSec } from './console.js';
+import { autoFold, toolbarHtml, gridHtml, paintThumbs, openCollab, collabRefresh, fmtSec } from './console.js';
 
 const app = $('#app');
 const troom = new URLSearchParams(location.search).get('t');
@@ -17,10 +17,11 @@ function render() {
   const c = S.cur;
   app.innerHTML = `<header class="b-top"><b class="title">🔑 老師手持</b><span class="prog">${c?.no ? `第 ${c.no} / ${c.total} 題` : ''}</span>
     <span id="tTimer" class="b-timer"></span><span class="spacer"></span><span class="muted">學生 ${Object.keys(S.students).length} 人・認證碼 ${esc(S.code || '')}</span></header>
-    <div id="tools">${toolbarHtml(c, { board: false, local: {} })}</div>
+    <div id="tools">${toolbarHtml(c, { board: false, local: { moreOpen: S.moreOpen, themeName: THEMES[S.meta.theme] || '' } })}</div>
     <section id="answer" class="t-answer"></section>
     <section class="wall-wrap"><div id="wall" class="grid"></div></section>`;
   renderAnswer(); renderWall();
+  if (S.moreOpen) autoFold($('.tb-more'), () => { S.moreOpen = false; render(); });
 }
 function renderAnswer() {
   const el = $('#answer'); if (!el) return;
@@ -41,7 +42,7 @@ function renderAnswer() {
 function renderWall() {
   const el = $('#wall'); if (!el) return;
   if (!S.cur || !S.cur.q) { el.innerHTML = ''; return; }
-  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, masked: false });
+  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked: false });
   paintThumbs(el, S.ink, S.cur.clue.steps.length);
 }
 function watch(key) {
@@ -51,6 +52,7 @@ function watch(key) {
   const R = `rooms/${S.room}`;
   S.subs.push(S.db.on(`${R}/sel/${key}`, v => { S.sel = v || {}; renderWall(); }));
   S.subs.push(S.db.on(`${R}/ink/${key}`, v => { S.ink = v || {}; paintThumbs($('#wall'), S.ink, S.cur?.clue?.steps?.length || 1); }));
+  S.subs.push(S.db.on(`${R}/confirm/${key}`, v => { S.confirm = v || {}; renderWall(); }));
   S.subs.push(S.db.on(`${R}/marks/${key}`, v => { S.marks = v || {}; renderWall(); collabRefresh(); }));
   S.subs.push(S.db.on(`rooms/${troom}/pre/${key}`, v => { S.pre = v || {}; renderWall(); collabRefresh(); }));
 }
@@ -68,6 +70,7 @@ app.addEventListener('click', e => {
     if (act === 'sheet') return showSheet();
     if (act === 'scores') return showScoresLite();
     if (act === 'roster') return showRosterLite();
+    if (act === 'more') { S.moreOpen = !S.moreOpen; render(); return; }
     if (act === 'finish' && !confirm('確定要提早結束嗎？')) return;
     return cmd(act);
   }

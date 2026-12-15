@@ -323,9 +323,11 @@ export function buildCells(container, n, { own = 's', grid = true, teacher = fal
 
 // 讓田字格在可用空間裡盡量大，而且保持正方形
 function layoutCells(container, n) {
-  const W = container.clientWidth, H = container.clientHeight;
+  const cs = getComputedStyle(container);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const W = container.clientWidth - padX, H = container.clientHeight;
   if (!W || !H) return;
-  const toolH = 52, gap = 12;
+  const toolH = 52, gap = parseFloat(cs.columnGap) || 12;
   let best = { cols: n, size: 0 };
   for (let cols = 1; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);

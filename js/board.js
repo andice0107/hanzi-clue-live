@@ -5,7 +5,7 @@ import { applyTheme, THEMES } from './theme.js';
 import { CLUES, STEMS, normalizeBank, readBankFile, stemHtml, stemSpeech, publicQuestion, numMark } from './bank.js';
 import { loadPartsMap, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
 import { buildClue, clueProblem, revealData } from './clue.js';
-import { toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
+import { autoFold, toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
 import * as TTS from './tts.js';
 
 const app = $('#app');
@@ -28,7 +28,7 @@ const S = {
   db: null, set: loadSettings(), fallback: loadFallback(), bank: null, map: null, mapErr: null,
   room: null, troom: null, code: null, plan: [], built: {}, idx: -1,
   cur: null, students: {}, sel: {}, ink: {}, marks: {}, pre: {}, pen: {}, meta: {},
-  masked: true, unmasked: new Set(), joinOpen: false, subs: [], ani: null, tts: 'stopped', resume: null,
+  masked: true, unmasked: new Set(), joinOpen: false, moreOpen: false, theme: 'dark', confirm: {}, subs: [], ani: null, tts: 'stopped', resume: null,
 };
 window.__hcl = S; // 測試用
 
@@ -105,7 +105,7 @@ function renderSetup() {
 
     <section class="pcard">
       <h2>⑤ 畫面與聲音</h2>
-      <label class="row">學生畫面主題 <select id="theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${v}</option>`).join('')}</select>（大屏一律護眼深色）</label>
+      <label class="row">學生畫面主題 <select id="theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${v}</option>`).join('')}</select>（大屏一開始是護眼深色；上課中按「☰ 更多功能 → 🎨 主題」可以隨時換，大屏和學生畫面一起換）</label>
       <label class="row"><input type="checkbox" id="zy" ${s.zy ? 'checked' : ''}> 題幹一開始就顯示注音（上課時可以隨時開關）</label>
       <label class="row"><input type="checkbox" id="mean" ${s.mean ? 'checked' : ''}> 選部首一開始就顯示部首意義</label>
       <label class="row"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}> 學生平板播放音效（選對、選錯的提示聲）</label>
@@ -269,6 +269,7 @@ async function createRoom() {
   S.code = String(Math.floor(1000 + Math.random() * 9000));
   const salt = randomString(8);
   const R = `rooms/${S.room}`, T = `rooms/${S.troom}`;
+  S.theme = 'dark';
   S.meta = { codeHash: await sha256(salt + S.code), salt, created: S.db.now(), theme: S.set.theme, sound: S.set.sound };
   await S.db.set(`${R}/meta`, S.meta);
   await S.db.set(`${R}/pen`, { all: true });
@@ -302,6 +303,8 @@ function watchKey(key) {
   const R = `rooms/${S.room}`;
   S.subs.push(S.db.on(`${R}/sel/${key}`, v => { S.sel = v || {}; renderWall(); if (S.cur?.phase === 'revealed') renderWrong(); }));
   S.subs.push(S.db.on(`${R}/ink/${key}`, v => { S.ink = v || {}; paintThumbs($('#wall'), S.ink, stepsN()); precheck(); }));
+  S.confirm = {};
+  S.subs.push(S.db.on(`${R}/confirm/${key}`, v => { S.confirm = v || {}; renderWall(); renderTop(); }));
   S.subs.push(S.db.on(`${R}/marks/${key}`, v => { S.marks = v || {}; renderWall(); collabRefresh(); }));
   S.subs.push(S.db.on(`rooms/${S.troom}/pre/${key}`, v => { S.pre = v || {}; renderWall(); collabRefresh(); }));
 }
@@ -380,6 +383,16 @@ async function exec(a, v, fromRemote = false) {
     case 'scores': return fromRemote ? null : showScores();
     case 'roster': return fromRemote ? null : showRoster();
     case 'join': return showJoin();
+    case 'more': if (fromRemote) return; S.moreOpen = !S.moreOpen; renderTools(); return;
+    case 'theme': {
+      const keys = Object.keys(THEMES);
+      S.theme = keys[(keys.indexOf(S.theme) + 1) % keys.length];
+      applyTheme(S.theme);
+      S.meta.theme = S.theme;
+      await S.db.set(`${R}/meta/theme`, S.theme);
+      renderTools(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage();
+      return;
+    }
     case 'joinFold': S.joinOpen = !S.joinOpen; renderTop(); return;
     case 'teacherqr': return showTeacherQr();
     case 'sheet': return fromRemote ? null : openSheet();
@@ -414,25 +427,16 @@ function renderTop() {
     <span class="badge type-badge">${c.clue ? `${CLUES[c.clue.kind === 'pick' ? 'pick' : c.clue.kind].icon} ${CLUES[c.clue.kind].label}` : '準備中'}</span>
     <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題` : `共 ${S.plan.length} 題`}</span>
     <span id="bTimer" class="b-timer"></span><span class="spacer"></span>
-    <span class="muted">學生 ${on}/${n} 人</span>
+    <span class="muted">學生 ${on}/${n} 人${c.phase === 'answering' ? `・<b class="conf-count">已確認 ${Object.keys(S.confirm || {}).filter(k => S.students[k]).length}/${n}</b>` : ''}</span>
     <button data-a="sound">${S.meta.sound !== false ? '🔔 學生音效：開' : '🔕 學生音效：關'}</button>
     ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><button data-a="joinFold" title="收起 QR code">▴ 收起</button></span>`
       : `<button data-a="joinFold" class="join-fold">📱 加入　認證碼 <b>${S.code}</b> ▾</button>`}`;
-  if (S.joinOpen) autoFold();
-}
-// 可以收折的東西：滑鼠離開一秒後自動收起（也可以按「收起」手動收）
-let foldTimer = null;
-function autoFold() {
-  const box = $('.mini-join');
-  if (!box) return;
-  const arm = () => { clearTimeout(foldTimer); foldTimer = setTimeout(() => { if (S.joinOpen && !box.matches(':hover')) { S.joinOpen = false; renderTop(); } }, 1000); };
-  box.addEventListener('pointerenter', () => clearTimeout(foldTimer));
-  box.addEventListener('pointerleave', arm);
-  arm();
+  if (S.joinOpen) autoFold($('.mini-join'), () => { S.joinOpen = false; renderTop(); });
 }
 function renderTools() {
   const el = $('#tools'); if (!el) return;
-  el.innerHTML = toolbarHtml(S.cur, { board: true, local: { masked: S.masked, tts: S.tts, sheetOk: true } });
+  el.innerHTML = toolbarHtml(S.cur, { board: true, local: { masked: S.masked, tts: S.tts, sheetOk: true, moreOpen: S.moreOpen, themeName: THEMES[S.theme] } });
+  if (S.moreOpen) autoFold($('.tb-more'), () => { S.moreOpen = false; renderTools(); });
 }
 
 function renderStage() {
@@ -480,7 +484,7 @@ function renderWrong() {
 function renderWall() {
   const el = $('#wall'); if (!el || !S.cur || S.cur.phase === 'waiting') { if (el) el.innerHTML = S.cur?.phase === 'waiting' ? '' : el.innerHTML; return; }
   const masked = S.masked ? new Set(Object.keys(S.students).filter(s => !S.unmasked.has(s))) : new Set([...S.unmasked]);
-  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, masked });
+  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked });
   paintThumbs(el, S.ink, stepsN());
 }
 

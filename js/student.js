@@ -130,9 +130,11 @@ async function renderAnswer() {
     <section class="s-stem">${stemHtml(q, { active: activeTi() })}</section>
     <section class="s-work">
       <div class="s-clue" id="clue"></div>
-      <div class="s-write"><div class="cell-labels">${Array.from({ length: n }, (_, i) => `<span>${n > 1 ? numMark(i) : ''}${zv(c.q.zy[i])}</span>`).join('')}</div><div id="cells"></div></div>
+      <div class="s-write"><div id="cells"></div></div>
+      <button id="confCover" class="conf-cover">🙈 你已經按了確認，答案遮起來了<br><span>想修改的話點這裡打開（改完要再按一次「確認」）</span></button>
     </section>
-    <div id="lockMsg" class="pen-off hidden"></div>`;
+    <div id="lockMsg" class="pen-off hidden"></div>
+    <footer class="s-actions"><span id="confState" class="send-state"></span><span class="spacer"></span><button id="confirmBtn" class="primary big">✅ 確認（我答好了）</button></footer>`;
   // 田字格：選對線索以後那一格才能寫
   const P = `rooms/${room}/ink/${k}/${S.sid}`;
   const mine = Array.from({ length: n }, () => ({ s: [], t: [] }));
@@ -145,7 +147,11 @@ async function renderAnswer() {
       f(mine[i].s);
     },
   });
+  // 注音放在每一格田字格的右邊
+  $('#cells').querySelectorAll('.cell-box').forEach((box, i) => box.insertAdjacentHTML('beforeend', `<span class="cell-zy">${n > 1 ? `<b>${numMark(i)}</b>` : ''}${zv(c.q.zy[i])}</span>`));
   S.db.set(`${P}/n`, n);
+  S.confirmed = !!(await S.db.get(`rooms/${room}/confirm/${k}/${S.sid}`));
+  showConfirm();
   let seen = [];
   S.unsubs.push(S.db.on(`${P}/c`, v => {
     for (let i = 0; i < n; i++) {
@@ -184,11 +190,28 @@ function drawClue() {
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
 }
 
+// 確認：通知老師已經答好，並且把自己的答案遮起來（選線索和田字格都遮）
+function showConfirm() {
+  app.classList.toggle('confirmed', !!S.confirmed);
+  const st = $('#confState');
+  if (st) st.textContent = S.confirmed ? '✅ 已經通知老師你答好了' : '';
+  const b = $('#confirmBtn');
+  if (b) b.disabled = !!S.confirmed;
+}
+function setConfirm(on) {
+  S.confirmed = on;
+  const path = `rooms/${room}/confirm/${S.cur.key}/${S.sid}`;
+  if (on) S.db.set(path, S.db.now()); else S.db.remove(path);
+  showConfirm();
+}
+
 function syncMeaning() { const m = $('.meaning'); if (m) m.classList.toggle('hidden', !S.cur?.mean); }
 
 app.addEventListener('click', async e => {
   const c = S.cur;
   if (!c || c.phase !== 'answering') return;
+  if (e.target.closest('#confirmBtn')) { setConfirm(true); return; }
+  if (e.target.closest('#confCover')) { setConfirm(false); return; }
   const p = e.target.closest('[data-pick]');
   if (p) {
     if (!canAnswer()) return;

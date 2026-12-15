@@ -47,14 +47,15 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
       ${B('pen', `全班畫筆：${c && c.penAll === false ? '關' : '開'}`, { dis: !has, cls: c && c.penAll === false ? 'warn' : '' })}
       ${B('unshow', '停止投影', { dis: !(c && c.show) })}
     </div>
-    <div class="tb-group">
-      ${B('scores', '📊 即時成績')}
+    <div class="tb-group tb-more ${local.moreOpen ? 'open' : ''}">
+      ${local.moreOpen ? `${B('scores', '📊 即時成績')}
       ${B('roster', '👥 名單')}
-      ${board ? B('join', '📱 加入資訊') : ''}
       ${board ? B('teacherqr', '🔑 老師手持') : ''}
+      ${B('theme', `🎨 主題：${esc(local.themeName || '')}`)}
       ${B('sheet', '📄 答案單', { dis: board && !local.sheetOk })}
       ${B('save', '💾 存檔')}
       ${B('finish', '提早結束', { cls: 'danger', dis: !c || c.phase === 'finished' })}
+      ${B('more', '▴ 收起')}` : B('more', '☰ 更多功能 ▾', { title: '成績、名單、老師手持、主題、答案單、存檔、提早結束' })}
     </div>
   </div>`;
 }
@@ -72,6 +73,17 @@ export function selChips(sel, n) {
   return h;
 }
 
+// 可以收折的東西：滑鼠離開一秒後自動收起（也保留手動收起鍵）
+export function autoFold(el, close, ms = 1000) {
+  if (!el || el.dataset.fold) return;
+  el.dataset.fold = '1';
+  let t = null;
+  const arm = () => { clearTimeout(t); t = setTimeout(() => { if (!el.matches(':hover')) close(); }, ms); };
+  el.addEventListener('pointerenter', () => clearTimeout(t));
+  el.addEventListener('pointerleave', arm);
+  arm();
+}
+
 // 作答牆
 // opts: { students, cur, sel, ink, marks, pre, pen, masked:Set|bool, showAns:bool }
 export function gridHtml(o) {
@@ -83,6 +95,7 @@ export function gridHtml(o) {
     const masked = o.masked === true || (o.masked instanceof Set && o.masked.has(sid));
     const mk = (o.marks || {})[sid] || {};
     const pre = (o.pre || {})[sid] || {};
+    const conf = (o.confirm || {})[sid];
     const penOff = o.pen && ((o.pen.by || {})[sid] === false || ((o.pen.by || {})[sid] === undefined && o.pen.all === false));
     const marks = Array.from({ length: n }, (_, i) => {
       const v = mk[i] ?? mk[String(i)];
@@ -91,7 +104,7 @@ export function gridHtml(o) {
         <button data-mark="1" data-sid="${esc(sid)}" data-i="${i}" class="${v === 1 ? 'on' : ''}">✓</button><button data-mark="0" data-sid="${esc(sid)}" data-i="${i}" class="${v === 0 ? 'on' : ''}">✗</button></span>`;
     }).join('');
     return `<div class="tile ${st.online === false ? 'offline' : ''} ${masked ? 'masked' : ''} ${penOff ? 'pen-off' : ''}" data-sid="${esc(sid)}">
-      <div class="tile-head"><b class="sid">${esc(sid)}</b><span class="chips">${selChips((o.sel || {})[sid], n)}</span>
+      <div class="tile-head"><b class="sid">${esc(sid)}</b><span class="chips">${selChips((o.sel || {})[sid], n)}${conf ? '<span class="chip ok conf">✅ 確認</span>' : ''}</span>
         <span class="tile-btns"><button data-unmask="${esc(sid)}" title="打開／遮住這位">${masked ? '👀' : '🙈'}</button></span></div>
       <div class="tile-body" data-open="${esc(sid)}"><canvas class="thumb" data-sid="${esc(sid)}"></canvas><div class="mask">🙈</div></div>
       <div class="tile-mark">${marks}</div>

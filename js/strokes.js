@@ -142,20 +142,27 @@ function restSpec(parts, spec, ch) {
   return out.join(',');
 }
 
-// 選部首的干擾：其他字的部首（相似部首優先）
+// 選部首的干擾：其他字的部首。答案是偏旁寫法（辶、氵、扌…）時，干擾也只用偏旁寫法（扌 不用 手），
+// 順序：相似部件 → 偏旁 → 其他
+const FULL_FORMS = new Set(['手', '水', '心', '人', '刀', '火', '犬', '衣', '示', '玉', '糸', '言', '金', '食', '足', '肉', '艸', '辵', '阜', '邑', '网', '爪', '老', '攴', '牛']);
+const SIDE_FORMS = new Set(['氵', '忄', '扌', '亻', '艹', '阝', '辶', '廴', '糹', '刂', '灬', '犭', '衤', '礻', '訁', '釒', '飠', '罒', '爫', '耂', '攵', '冫', '彳', '足旁', '王', '月', '牜', '⺮', '宀', '广', '疒', '尸', '囗', '冖', '亠']);
 export function pickRadicalDistractors(map, ch, radName, want) {
   const similar = new Set();
   for (const g of map['相似部件'] || []) if (g.includes(radName)) g.forEach(x => similar.add(x));
+  const side = SIDE_FORMS.has(radName);
   const pool = [];
   for (const [c, parts] of Object.entries(map['字'] || {})) {
     if (c === ch || parts.length < 2) continue;
     const r = radicalPart(map, c);
-    if (!r || r.name === radName) continue;
-    pool.push({ c, label: r.name, spec: r.spec });
+    if (r && r.name !== radName) pool.push({ c, label: r.name, spec: r.spec });
+    // 偏旁也可以從一般部件拿（例如 招 的 扌）
+    if (side) for (const [l, spec] of parts) if (SIDE_FORMS.has(l) && l !== radName) pool.push({ c, label: l, spec });
   }
+  const ok = p => !(side && FULL_FORMS.has(p.label));
   const picked = [], used = new Set();
-  const take = list => { for (const p of shuffle(list)) { if (picked.length >= want) return; if (used.has(p.label)) continue; used.add(p.label); picked.push(p); } };
+  const take = list => { for (const p of shuffle(list)) { if (picked.length >= want) return; if (used.has(p.label) || !ok(p)) continue; used.add(p.label); picked.push(p); } };
   take(pool.filter(p => similar.has(p.label)));
+  if (side) take(pool.filter(p => SIDE_FORMS.has(p.label)));
   take(pool);
   return picked;
 }
@@ -174,7 +181,7 @@ export function strokeAnimation(container, chars, { onDone = () => {} } = {}) {
       ${S.map((s, i) => s.t ? `<polyline clip-path="url(#c${uid}_${ci}_${i})" points="${s.t}"/>` : `<path class="ani-fill" d="${s.d}"/>`).join('')}
     </svg>`).join('');
     const lines = [...container.querySelectorAll('polyline, .ani-fill')];
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = false; // 老師要看筆順：就算裝置設定「減少動態效果」也照樣播放
     lines.forEach(l => {
       if (l.tagName === 'path') { l.style.opacity = skip || reduce ? 1 : 0; return; }
       const len = Math.max(l.getTotalLength(), 1) + 300;
