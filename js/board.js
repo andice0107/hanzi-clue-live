@@ -280,11 +280,13 @@ async function createRoom() {
   await S.db.set(`${T}/sec`, Object.fromEntries(S.plan.map(p => [p.key, S.built[p.key].sec])));
   S.db.onDisconnectRemove(R);
   S.db.onDisconnectRemove(T);
-  S.db.on(`${R}/students`, v => { S.students = v || {}; renderWall(); renderTop(); });
+  S.roomSubs = [];
+  const on = (path, fn) => S.roomSubs.push(S.db.on(path, fn));
+  on(`${R}/students`, v => { S.students = v || {}; renderWall(); renderTop(); });
   // 主題只認雲端教室裡的 meta/theme：大屏、手持、學生一起換
-  S.db.on(`${R}/meta/theme`, v => { if (!v) return; S.theme = v; S.meta.theme = v; applyTheme(v); if (!$('#wall')) return; renderTop(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage(); });
-  S.db.on(`${R}/pen`, v => { S.pen = v || {}; renderWall(); });
-  S.db.on(`${T}/cmd`, v => { if (v && v.a) { S.db.remove(`${T}/cmd`); exec(v.a, v.v, true); } });
+  on(`${R}/meta/theme`, v => { if (!v) return; S.theme = v; S.meta.theme = v; applyTheme(v); if (!$('#wall')) return; renderTop(); paintThumbs($('#wall'), S.ink, stepsN()); renderStage(); });
+  on(`${R}/pen`, v => { S.pen = v || {}; renderWall(); });
+  on(`${T}/cmd`, v => { if (v && v.a) { S.db.remove(`${T}/cmd`); exec(v.a, v.v, true); } });
 }
 
 // 老師手持要看的題目清單（含下一題預覽、哪些出過了）
@@ -485,7 +487,7 @@ function renderStage() {
       <button class="primary big" data-a="start">開始第一題 ▶</button></div></div>`;
     return;
   }
-  if (c.phase === 'finished') { el.innerHTML = '<div class="done-msg">這一回練習結束了 🎉</div>'; return; }
+  if (c.phase === 'finished') { el.innerHTML = '<div class="done-msg">這一回練習結束了 🎉<div class="row" style="justify-content:center"><button class="primary big" id="againScores">📊 看成績</button><button class="big" id="toSetup2">⚙ 回到設定頁</button></div></div>'; $('#againScores').onclick = showScores; $('#toSetup2').onclick = backToSetup; return; }
   const p = curPlan();
   const revealed = c.phase === 'revealed';
   const stemLen = String(p.q.text || '').replace(/[［］]/g, '').length;
@@ -621,8 +623,9 @@ async function showScores() {
     <div class="table-wrap"><table class="score-table"><tr><th>代號</th>${cols.map(c => `<th>${c.label}</th>`).join('')}<th>選線索</th><th>寫字</th></tr>
     ${ids.map(sid => { const sc = scoreOf(all, sid, upto); return `<tr><td>${esc(sid)}</td>${cols.map(c => { const s = ((all.sel[c.k] || {})[sid] || {})[c.i]; const m = ((all.marks[c.k] || {})[sid] || {})[c.i]; return `<td>${s ? (s.first ? '○' : s.gaveUp ? '✗' : `△${s.tries}`) : '－'}/${m === 1 ? '✓' : m === 0 ? '✗' : '－'}</td>`; }).join('')}<td>${sc.sel}</td><td>${sc.write}</td></tr>`; }).join('')}</table></div>
     <p class="muted">每格「選線索／寫字」：○ 第一次就選對、△n 試了 n 次才選對、✗ 放棄；✓／✗ 是老師批改。這個視窗不顯示答案。</p>
-    <button id="xlsx" class="primary">⬇ 下載 Excel 成績表</button>`);
+    <div class="row"><button id="xlsx" class="primary">⬇ 下載 Excel 成績表</button>${S.cur?.phase === 'finished' ? '<button id="toSetup" class="big">⚙ 回到設定頁</button>' : ''}</div>`);
   $('#xlsx').onclick = () => exportXlsx(all, upto);
+  const ts = $('#toSetup'); if (ts) ts.onclick = backToSetup;
 }
 function exportXlsx(all, upto) {
   if (!window.XLSX) return alert('Excel 元件沒有載入，請確認網路。');
@@ -696,6 +699,22 @@ async function saveProgress() {
   a.download = `部件線索存檔_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
   document.body.append(a); a.click(); a.remove();
 }
+// 結束後回到設定頁：學生畫面停在成績頁，可以換題庫或設定再開新的教室
+function backToSetup() {
+  if (S.cur?.phase !== 'finished') return;
+  document.querySelectorAll('.modal').forEach(m => m.remove());
+  closeCollab(); TTS.stop();
+  if (S.ani) { S.ani.stop(); S.ani = null; }
+  (S.roomSubs || []).forEach(f => f && f()); S.roomSubs = [];
+  S.subs.forEach(f => f && f()); S.subs = [];
+  if (S.troom) S.db.remove(`rooms/${S.troom}`);
+  Object.assign(S, { room: null, troom: null, code: null, plan: [], built: {}, cur: null, students: {}, sel: {}, ink: {}, marks: {}, pre: {}, pen: {}, confirm: {}, given: new Set(), deferred: new Set(), joinOpen: false, moreOpen: false, resume: null });
+  app.onclick = null;
+  applyTheme('dark');
+  renderSetup();
+  scrollTo(0, 0);
+}
+
 async function finish() {
   closeCollab();
   const all = await collectAll();
