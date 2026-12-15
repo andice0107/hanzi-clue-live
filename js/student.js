@@ -128,7 +128,7 @@ async function renderAnswer() {
   app.className = `s-app answering ${S.hand === 'left' ? 'lefty' : ''} ${n > 1 ? 'multi' : ''}`;
   app.innerHTML = `${header()}
     <section class="s-stem">${stemHtml(q, { active: activeTi() })}</section>
-    <section class="s-work">
+    <section class="s-work ${c.clue.kind === 'pool' ? 'pool' : ''}">
       <div class="s-clue" id="clue"></div>
       <div class="s-write"><div id="cells"></div></div>
       <button id="confCover" class="conf-cover">🙈 你已經按了確認，答案遮起來了<br><span>想修改的話點這裡打開（改完要再按一次「確認」）</span></button>
@@ -189,6 +189,31 @@ function drawClue() {
     <span id="clueMsg" class="clue-msg">${st.tries ? `再想想看（已經試 ${st.tries} 次）` : ''}</span>
     ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
+  fitCards(box);
+  if (!box.dataset.fit) { box.dataset.fit = '1'; new ResizeObserver(() => fitCards(box)).observe(box); }
+}
+
+// 部件池：卡片大小剛好填滿線索區，不留一大片空白（田字格才能放大）
+function fitCards(box) {
+  const cards = box.querySelector(':scope > .cards');
+  if (!cards) return;
+  const list = [...cards.children], N = list.length;
+  if (!N) return;
+  const cs = getComputedStyle(box);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const head = box.querySelector('.clue-head'), act = box.querySelector('.clue-act');
+  const stacked = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
+  const W = box.clientWidth - padX;
+  const H = stacked ? window.innerHeight * .26 : box.clientHeight - padY - (head ? head.offsetHeight : 0) - (act ? act.offsetHeight : 0) - 24;
+  const gap = 8;
+  let best = 0;
+  for (let cols = 1; cols <= N; cols++) {
+    const rows = Math.ceil(N / cols);
+    best = Math.max(best, Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows));
+  }
+  const s = Math.max(48, Math.min(240, Math.floor(best)));
+  cards.style.gap = gap + 'px';
+  for (const el of list) { el.style.width = el.style.height = s + 'px'; el.style.padding = Math.round(s * .07) + 'px'; }
 }
 
 // 確認：通知老師已經答好，並且把自己的答案遮起來（選線索和田字格都遮）

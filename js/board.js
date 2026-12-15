@@ -13,7 +13,7 @@ const SET_KEY = 'hcl-settings';
 const FB_KEY = 'hcl-fallback';
 export const DEFAULTS = {
   countMode: 'each', counts: { pool: 0, pick: 0, radical: 0 }, total: 10,
-  order: 'seq', noRepeat: true,
+  order: 'random', noRepeat: true,
   partDistract: 3, pickTotal: 4, radDistract: 3,
   time: { pool: 90, pick: 60, radical: 60 },
   theme: 'dark', zy: true, mean: false, sound: true,
@@ -274,7 +274,8 @@ async function createRoom() {
   await S.db.set(`${R}/meta`, S.meta);
   await S.db.set(`${R}/pen`, { all: true });
   await S.db.set(`${T}/link`, { room: S.room, code: S.code, created: S.db.now() });
-  await S.db.set(`${T}/plan`, S.plan.map((p, i) => ({ key: p.key, no: i + 1, clue: S.built[p.key].pub.kind, text: p.q.text, targets: p.q.targets })));
+  S.given = new Set();
+  await publishPlan();
   await S.db.set(`${T}/sec`, Object.fromEntries(S.plan.map(p => [p.key, S.built[p.key].sec])));
   S.db.onDisconnectRemove(R);
   S.db.onDisconnectRemove(T);
@@ -283,7 +284,14 @@ async function createRoom() {
   S.db.on(`${T}/cmd`, v => { if (v && v.a) { S.db.remove(`${T}/cmd`); exec(v.a, v.v, true); } });
 }
 
+// 老師手持要看的題目清單（含下一題預覽、哪些出過了）
+function publishPlan() {
+  return S.db.set(`rooms/${S.troom}/plan`, S.plan.map((p, i) => ({ key: p.key, no: i + 1, clue: S.built[p.key].pub.kind, text: p.q.text, targets: p.q.targets, given: !!S.given?.has(p.key) })));
+}
+
 async function restoreData(R) {
+  S.plan.slice(0, (R.idx ?? -1) + 1).forEach(p => S.given.add(p.key));
+  publishPlan();
   const base = `rooms/${S.room}`;
   for (const [sid, st] of Object.entries(R.data.students || {})) await S.db.set(`${base}/students/${sid}`, { ...st, online: false });
   for (const part of ['sel', 'ink', 'marks', 'done']) if (R.data[part]) await S.db.set(`${base}/${part}`, R.data[part]);
@@ -320,6 +328,7 @@ async function goTo(idx, { review = false } = {}) {
   const done = review || (await S.db.get(`${R}/done/${p.key}`));
   const base = { idx, no: idx + 1, total: S.plan.length, key: p.key, q: publicQuestion(p.q), clue: b.pub, zy: S.cur?.zy ?? S.set.zy, mean: S.cur?.mean ?? S.set.mean, penAll: S.cur?.penAll ?? true, show: null };
   S.masked = true; S.unmasked = new Set();
+  if (!S.given.has(p.key)) { S.given.add(p.key); publishPlan(); }
   watchKey(p.key);
   if (done) setCur({ ...base, phase: 'revealed', reveal: await revealOf(p), ani: { replay: S.db.now() } });
   else setCur({ ...base, phase: 'answering', open: false, endsAt: null, pausedLeft: null, closed: false });
@@ -346,6 +355,17 @@ async function exec(a, v, fromRemote = false) {
     case 'prev': return goTo(c.idx - 1, { review: false });
     case 'goto': return goTo(Number(v));
     case 'start': return goTo(0);
+    case 'reroll': {
+      // 下一題重選：從這次挑出來、還沒出過的題目裡換一題當下一題
+      const nx = (c && c.idx != null ? c.idx : -1) + 1;
+      if (nx >= S.plan.length || S.given.has(S.plan[nx].key)) return;
+      const cands = [];
+      for (let j = nx + 1; j < S.plan.length; j++) if (!S.given.has(S.plan[j].key)) cands.push(j);
+      if (!cands.length) return;
+      const j = cands[Math.floor(Math.random() * cands.length)];
+      [S.plan[nx], S.plan[j]] = [S.plan[j], S.plan[nx]];
+      return publishPlan();
+    }
     case 'open': {
       if (c.phase !== 'answering') return;
       if (c.open) return patchCur({ open: false, pausedLeft: c.endsAt ? Math.max(0, c.endsAt - now) : null, endsAt: null });

@@ -262,3 +262,19 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .multi .s-clue .meaning { font-size: 1.1rem; }
 .multi .s-clue .plus { font-size: 1.6rem; }
 @media (max-width: 760px), (orientation: portrait) { .multi .s-clue { flex: 0 1 auto; max-height: 34%; } }
+
+/* 部件池題：線索區窄一點，讓田字格放大（卡片由程式算大小填滿） */
+.s-work.pool .s-clue { flex: 0 1 36%; }
+.s-work.pool .s-write { flex: 1 1 64%; }
+.multi .s-work.pool .s-clue { flex: 0 1 27%; }
+.multi .s-work.pool .s-write { flex: 1 1 73%; }
+.s-work.pool .clue-act { margin-top: .4em; }
+@media (max-width: 760px), (orientation: portrait) { .s-work.pool .s-clue, .multi .s-work.pool .s-clue { flex: 0 1 auto; } }
+.t-next { padding: .5em 1em; border-bottom: 2px solid var(--line); background: var(--panel-2); display: flex; flex-wrap: wrap; align-items: center; gap: .6em; font-size: 1.2rem; }
+.t-next .kai { font-size: 1.8rem; }
+.t-next .nx-text b { color: var(--warn); }
+/* 只寫一個字：寫字區只拿田字格＋注音需要的寬度，其餘給線索區（卡片可以更大） */
+@media (min-width: 761px) and (orientation: landscape) {
+  .s-app:not(.multi) .s-work .s-write { flex: 0 0 auto; width: min(60%, calc((100dvh - 330px) * 1.5)); }
+  .s-app:not(.multi) .s-work .s-clue { flex: 1 1 auto; }
+}

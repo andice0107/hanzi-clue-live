@@ -18,12 +18,30 @@ function render() {
   app.innerHTML = `<header class="b-top"><b class="title">🔑 老師手持</b><span class="prog">${c?.no ? `第 ${c.no} / ${c.total} 題` : ''}</span>
     <span id="tTimer" class="b-timer"></span><span class="spacer"></span><span class="muted">學生 ${Object.keys(S.students).length} 人・認證碼 ${esc(S.code || '')}</span></header>
     <div id="tools">${toolbarHtml(c, { board: false, local: { moreOpen: S.moreOpen, sound: S.meta.sound, themeName: THEMES[S.meta.theme] || '' } })}</div>
+    <section id="next" class="t-next"></section>
     <section id="answer" class="t-answer"></section>
     <section class="wall-wrap"><div id="wall" class="grid"></div></section>`;
   renderAnswer(); renderWall();
   if (S.moreOpen) autoFold($('.tb-more'), () => { S.moreOpen = false; render(); });
 }
+// 下一題預覽＋重選（只在老師手持上看得到）
+function renderNext() {
+  const el = $('#next'); if (!el) return;
+  const c = S.cur;
+  if (!c || c.phase === 'finished' || !S.plan.length) { el.innerHTML = ''; el.hidden = true; return; }
+  el.hidden = false;
+  const nx = (c.idx != null ? c.idx : -1) + 1;
+  const p = S.plan[nx];
+  if (!p) { el.innerHTML = '<b>這是最後一題了。</b>'; return; }
+  const others = S.plan.slice(nx + 1).some(q => !q.given);
+  const text = esc(String(p.text || '')).replace(/［(.+?)］/g, '<b>$1</b>');
+  el.innerHTML = `<b>下一題（第 ${nx + 1} 題）</b><span class="badge type-badge">${esc(CLUES[p.clue]?.label || '')}</span>
+    <span class="kai nx-text">${text}</span><span class="muted">答案：<b class="kai">${esc((p.targets || []).join('、'))}</b></span>
+    <button data-a="reroll" class="primary" ${p.given || !others ? 'disabled' : ''}>🔀 重選下一題</button>
+    ${p.given ? '<span class="muted">這題已經出過了</span>' : !others ? '<span class="muted">沒有其他還沒出的題目了</span>' : ''}`;
+}
 function renderAnswer() {
+  renderNext();
   const el = $('#answer'); if (!el) return;
   const c = S.cur;
   if (!c || !c.q) { el.innerHTML = `<div class="muted">等大屏開始出題。${c && c.phase === 'waiting' ? '<button class="primary" data-a="start">開始第一題 ▶</button>' : ''}</div>`; return; }
