@@ -77,7 +77,7 @@ function renderSetup() {
         <label><input type="radio" name="fb-${esc(m.ch)}" value="pick" ${S.fallback[m.ch] !== 'ai' ? 'checked' : ''} ${m.hasOpts ? '' : 'disabled'}> 改成「選字」${m.hasOpts ? '' : '（題庫沒有候選字，不能用）'}</label>
         <label><input type="radio" name="fb-${esc(m.ch)}" value="ai" ${S.fallback[m.ch] === 'ai' || !m.hasOpts ? 'checked' : ''}> 請 AI 用「漢字部件筆畫繪圖」補部件池</label></td></tr>`).join('')}</table>
       <div class="ai-req ${miss.some(m => S.fallback[m.ch] === 'ai' || !m.hasOpts) ? '' : 'hidden'}">
-        <p>把下面這段文字貼給 AI。AI 會先給你一張部件檢查圖，你確認後它才會寫進部件對照表。補好之前，這些字這次會先跳過（有候選字的會先用選字）。</p>
+        <p>把下面這段文字貼給 AI → AI 先給你部件檢查圖，你確認 → AI 把部件檔合併到 GitHub 的部件對照表（那個 AI 不能上傳的話，把 json 檔交給 Claude 合併）→ 回來<b>重新整理這個網頁</b>、再載入題庫，就能用部件池出題。補好之前，這些字這次會先跳過（有候選字的會先用選字）。<a href="docs/使用說明.html#parts" target="_blank">詳細步驟</a></p>
         <textarea id="aiReq" readonly rows="5"></textarea><button id="copyReq">📋 複製</button>
       </div>
     </section>` : ''}
@@ -141,7 +141,7 @@ function updateAiReq() {
   if (!ta) return;
   const list = missingChars().filter(m => S.fallback[m.ch] === 'ai' || !m.hasOpts).map(m => m.ch);
   $('.ai-req').classList.toggle('hidden', !list.length);
-  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後再寫進去。`;
+  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後再合併到 GitHub（andice0107/hanzi-component-detective）的 hanzi_parts_strokes.json；如果你不能上傳 GitHub，就把合併好的完整 json 檔給我。`;
 }
 function usedSet() { try { return new Set(JSON.parse(sessionStorage.getItem('hcl-used-' + (S.bank?.title || '')) || '[]')); } catch { return new Set(); } }
 function updatePlanInfo() {
