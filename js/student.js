@@ -58,7 +58,6 @@ function renderJoin(msg = '') {
     if (await sha256(meta.salt + code) !== meta.codeHash) return renderJoin('認證碼不對，請再看一次老師的大螢幕。');
     if (await S.db.get(`rooms/${room}/kicked/${sid}`)) return renderJoin('這個代號不能加入，請問老師。');
     const existing = await S.db.get(`rooms/${room}/students/${sid}`);
-    if (!existing && meta.locked) return renderJoin('老師已經鎖住教室，新的人不能加入。請舉手告訴老師。');
     if (existing && existing.online !== false && S.db.mode === 'firebase') return renderJoin('這個代號已經有人在用了，請換一個。');
     await join(sid, hand, existing);
   });

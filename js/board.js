@@ -28,7 +28,7 @@ const S = {
   db: null, set: loadSettings(), fallback: loadFallback(), bank: null, map: null, mapErr: null,
   room: null, troom: null, code: null, plan: [], built: {}, idx: -1,
   cur: null, students: {}, sel: {}, ink: {}, marks: {}, pre: {}, pen: {}, meta: {},
-  masked: true, unmasked: new Set(), subs: [], ani: null, tts: 'stopped', resume: null,
+  masked: true, unmasked: new Set(), joinOpen: (() => { try { return !!localStorage.getItem('hcl-join-open'); } catch { return false; } })(), subs: [], ani: null, tts: 'stopped', resume: null,
 };
 window.__hcl = S; // 測試用
 
@@ -269,7 +269,7 @@ async function createRoom() {
   S.code = String(Math.floor(1000 + Math.random() * 9000));
   const salt = randomString(8);
   const R = `rooms/${S.room}`, T = `rooms/${S.troom}`;
-  S.meta = { codeHash: await sha256(salt + S.code), salt, created: S.db.now(), theme: S.set.theme, sound: S.set.sound, locked: false };
+  S.meta = { codeHash: await sha256(salt + S.code), salt, created: S.db.now(), theme: S.set.theme, sound: S.set.sound };
   await S.db.set(`${R}/meta`, S.meta);
   await S.db.set(`${R}/pen`, { all: true });
   await S.db.set(`${T}/link`, { room: S.room, code: S.code, created: S.db.now() });
@@ -376,11 +376,11 @@ async function exec(a, v, fromRemote = false) {
     case 'show': return patchCur({ show: { sid: v, key: c.key } });
     case 'unshow': return patchCur({ show: null });
     case 'kick': await S.db.set(`${R}/kicked/${v}`, true); await S.db.remove(`${R}/students/${v}`); return;
-    case 'lock': S.meta.locked = !S.meta.locked; await S.db.set(`${R}/meta/locked`, S.meta.locked); renderTop(); return;
     case 'sound': S.meta.sound = !(S.meta.sound !== false); await S.db.set(`${R}/meta/sound`, S.meta.sound); renderTop(); return;
     case 'scores': return fromRemote ? null : showScores();
     case 'roster': return fromRemote ? null : showRoster();
     case 'join': return showJoin();
+    case 'joinFold': S.joinOpen = !S.joinOpen; try { localStorage.setItem('hcl-join-open', S.joinOpen ? '1' : ''); } catch { /* */ } renderTop(); return;
     case 'teacherqr': return showTeacherQr();
     case 'sheet': return fromRemote ? null : openSheet();
     case 'save': return saveProgress();
@@ -415,9 +415,9 @@ function renderTop() {
     <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題` : `共 ${S.plan.length} 題`}</span>
     <span id="bTimer" class="b-timer"></span><span class="spacer"></span>
     <span class="muted">學生 ${on}/${n} 人</span>
-    <button data-a="lock" class="${S.meta.locked ? 'warn' : ''}">${S.meta.locked ? '🔒 教室已鎖' : '🔓 鎖住教室'}</button>
     <button data-a="sound">${S.meta.sound !== false ? '🔔 學生音效：開' : '🔕 學生音效：關'}</button>
-    <span class="code">認證碼 <b>${S.code}</b></span>`;
+    ${S.joinOpen ? `<span class="mini-join"><button data-a="join" title="點一下放大">${qrSvg(studentUrl())}</button><span>掃我加入<br>認證碼 <b>${S.code}</b></span><button data-a="joinFold" title="收起 QR code">▴ 收起</button></span>`
+      : `<button data-a="joinFold" class="join-fold">📱 加入　認證碼 <b>${S.code}</b> ▾</button>`}`;
 }
 function renderTools() {
   const el = $('#tools'); if (!el) return;
@@ -595,7 +595,7 @@ function showRoster() {
   const m = showModal(`<h2>學生名單（${ids.length} 人）</h2>
     <table class="sheet">${ids.map(sid => `<tr><td><b>${esc(sid)}</b></td><td>${S.students[sid].online === false ? '離線' : '在線'}</td><td>${S.students[sid].hand === 'left' ? '🤚 左手' : '✋ 右手'}</td>
       <td><button data-rp="${esc(sid)}">${penOn(sid) ? '畫筆：開' : '畫筆：關'}</button></td><td><button class="danger" data-rk="${esc(sid)}">移出教室</button></td></tr>`).join('')}</table>
-    <p class="muted">${S.meta.locked ? '教室已鎖住：新的代號不能加入（原本的學生斷線可以重新進來）。' : '學生到齊後可以按上方「🔓 鎖住教室」。'}</p>`);
+    <p class="muted">上課中隨時都能加入：遲到的學生掃大屏右上角的 QR code 就能進來，從目前這一題開始作答。</p>`);
   m.addEventListener('click', async e => {
     const p = e.target.closest('[data-rp]'), k = e.target.closest('[data-rk]');
     if (p) { await exec('penOne', { sid: p.dataset.rp, on: !penOn(p.dataset.rp) }); m.remove(); setTimeout(showRoster, 80); }

@@ -99,12 +99,11 @@ async function showScoresLite() {
 function showRosterLite() {
   const ids = Object.keys(S.students).sort();
   const m = showModal(`<h2>學生名單</h2><table class="sheet">${ids.map(sid => `<tr><td><b>${esc(sid)}</b></td><td>${S.students[sid].online === false ? '離線' : '在線'}</td><td><button data-rp="${esc(sid)}">${penOn(sid) ? '畫筆：開' : '畫筆：關'}</button></td><td><button class="danger" data-rk="${esc(sid)}">移出</button></td></tr>`).join('')}</table>
-    <p><button data-lock>${S.meta.locked ? '🔒 解除鎖定教室' : '🔓 鎖住教室'}</button> <button data-sound>${S.meta.sound !== false ? '🔕 關閉學生音效' : '🔔 開啟學生音效'}</button></p>`);
+    <p><button data-sound>${S.meta.sound !== false ? '🔕 關閉學生音效' : '🔔 開啟學生音效'}</button></p>`);
   m.addEventListener('click', e => {
     const p = e.target.closest('[data-rp]'), k = e.target.closest('[data-rk]');
     if (p) { cmd('penOne', { sid: p.dataset.rp, on: !penOn(p.dataset.rp) }); m.remove(); }
     if (k && confirm(`確定要把 ${k.dataset.rk} 移出教室嗎？`)) { cmd('kick', k.dataset.rk); m.remove(); }
-    if (e.target.closest('[data-lock]')) { cmd('lock'); m.remove(); }
     if (e.target.closest('[data-sound]')) { cmd('sound'); m.remove(); }
   });
 }

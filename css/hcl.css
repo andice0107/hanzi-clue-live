@@ -215,3 +215,8 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .collab-who { font-size: 1.4rem; }
 .collab-cells { flex: 1; min-height: 0; padding: .8em; }
 .collab-note { margin: 0; padding: .3em 1em .6em; }
+.mini-join { display: inline-flex; align-items: center; gap: .5em; font-size: 1rem; line-height: 1.25; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: .2em .4em; }
+.mini-join > button:first-child { padding: 0; border: 0; background: none; }
+.join-fold b { font-size: 1.4rem; letter-spacing: .1em; color: var(--warn); }
+.mini-join svg { width: 84px; height: 84px; background: #fff; border-radius: 6px; padding: 2px; display: block; }
+.mini-join b { font-size: 1.5rem; letter-spacing: .1em; color: var(--warn); }
