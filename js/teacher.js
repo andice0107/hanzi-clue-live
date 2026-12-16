@@ -60,7 +60,7 @@ function renderAnswer() {
 function renderWall() {
   const el = $('#wall'); if (!el) return;
   if (!S.cur || !S.cur.q) { el.innerHTML = ''; return; }
-  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked: false });
+  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked: false, lagCheck: Date.now() - (S.curAt || 0) > 4000 });
   paintThumbs(el, S.ink, S.cur.clue.steps.length);
 }
 function watch(key) {
@@ -150,6 +150,6 @@ async function init() {
   S.db.on(`${R}/meta`, v => { S.meta = v || {}; applyTheme(S.meta.theme || 'dark'); render(); });
   S.db.on(`${R}/students`, v => { S.students = v || {}; renderWall(); });
   S.db.on(`${R}/pen`, v => { S.pen = v || {}; renderWall(); });
-  S.db.on(`${R}/cur`, v => { S.cur = v; if (v?.key) watch(v.key); render(); });
+  S.db.on(`${R}/cur`, v => { if (!S.cur || !v || S.cur.key !== v.key || S.cur.phase !== v.phase) { S.curAt = Date.now(); clearTimeout(S.lagT); S.lagT = setTimeout(renderWall, 4500); } S.cur = v; if (v?.key) watch(v.key); render(); });
 }
 init();

@@ -23,6 +23,8 @@ async function firebaseDb() {
     update: (p, v) => d.update(r(p), v),
     remove: p => d.remove(r(p)),
     get: async p => (await d.get(r(p))).val(),
+    // 網路不穩（iPad 休眠、Wi-Fi 換手）時：斷線再重連，讓 Firebase 重新送一次最新資料
+    reconnect: () => { try { d.goOffline(db); d.goOnline(db); } catch { /* 忽略 */ } },
     on: (p, cb) => d.onValue(r(p), s => cb(s.val())),
     onDisconnectSet: (p, v) => d.onDisconnect(r(p)).set(v),
     onDisconnectRemove: p => d.onDisconnect(r(p)).remove(),
@@ -87,6 +89,7 @@ function localDb() {
     onDisconnectSet: () => {},
     onDisconnectRemove: () => {},
     onConnected: cb => cb(true),
+    reconnect: () => {},
     now: () => Date.now(),
   };
 }

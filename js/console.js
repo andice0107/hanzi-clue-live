@@ -46,6 +46,7 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
       ${B('speak', local.tts === 'playing' ? '⏸ 暫停唸' : local.tts === 'paused' ? '▶ 接著唸' : '🔊 讀題', { dis: !has })}
       ${B('mask', local.masked ? '👀 全開作答' : '🙈 全遮作答', { dis: !has })}
       ${B('pen', `全班畫筆：${c && c.penAll === false ? '關' : '開'}`, { dis: !has, cls: c && c.penAll === false ? 'warn' : '' })}
+      ${B('sync', '🔄 同步', { dis: !c, title: '學生畫面沒跟上時按這裡，全班重新連線、顯示目前這一題' })}
       ${!board && c && c.show ? B('unshow', '📺 停止投影', { cls: 'warn' }) : ''}
     </div>
     ${board ? '' : `<div class="tb-group">${B('scores', '📊 即時成績')} ${B('roster', '👥 名單')}</div>
@@ -113,6 +114,9 @@ export function gridHtml(o) {
     const mk = (o.marks || {})[sid] || {};
     const pre = (o.pre || {})[sid] || {};
     const conf = (o.confirm || {})[sid];
+    // 學生畫面還停在別題（網路不穩）：提醒老師按「🔄 同步」
+    const live = o.cur && ['answering', 'revealed'].includes(o.cur.phase);
+    const lag = o.lagCheck && live && st.online !== false && st.on && st.on !== `${o.cur.phase}|${o.cur.key}`;
     const penOff = o.pen && ((o.pen.by || {})[sid] === false || ((o.pen.by || {})[sid] === undefined && o.pen.all === false));
     const marks = Array.from({ length: n }, (_, i) => {
       const v = mk[i] ?? mk[String(i)];
@@ -121,7 +125,7 @@ export function gridHtml(o) {
         <button data-mark="1" data-sid="${esc(sid)}" data-i="${i}" class="${v === 1 ? 'on' : ''}">✓</button><button data-mark="0" data-sid="${esc(sid)}" data-i="${i}" class="${v === 0 ? 'on' : ''}">✗</button></span>`;
     }).join('');
     return `<div class="tile ${st.online === false ? 'offline' : ''} ${masked ? 'masked' : ''} ${penOff ? 'pen-off' : ''}" data-sid="${esc(sid)}">
-      <div class="tile-head"><b class="sid">${esc(sid)}</b><span class="chips">${selChips((o.sel || {})[sid], n)}${conf ? '<span class="chip ok conf">✅ 確認</span>' : ''}</span>
+      <div class="tile-head"><b class="sid">${esc(sid)}</b><span class="chips">${selChips((o.sel || {})[sid], n)}${conf ? '<span class="chip ok conf">✅ 確認</span>' : ''}${lag ? '<span class="chip lag">⏳ 沒跟上</span>' : ''}</span>
         <span class="tile-btns"><button data-unmask="${esc(sid)}" title="打開／遮住這位">${masked ? '👀' : '🙈'}</button></span></div>
       <div class="tile-body" data-open="${esc(sid)}"><canvas class="thumb" data-sid="${esc(sid)}"></canvas><div class="mask">🙈</div></div>
       <div class="tile-mark">${marks}</div>

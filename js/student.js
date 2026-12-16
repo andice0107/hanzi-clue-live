@@ -70,7 +70,7 @@ async function join(sid, hand, existing) {
   const joinedAt = existing?.joinedAt || S.db.now();
   S.db.onConnected(async ok => {
     if (!ok) return;
-    await S.db.set(P, { joinedAt, online: true, hand: S.hand });
+    await S.db.set(P, { joinedAt, online: true, hand: S.hand, ...(S.shown ? { on: S.shown } : {}) });
     S.db.onDisconnectSet(`${P}/online`, false);
   });
   S.db.on(`rooms/${room}/meta`, v => {
@@ -81,6 +81,48 @@ async function join(sid, hand, existing) {
   S.db.on(`rooms/${room}/kicked/${sid}`, v => { if (v) { sessionStorage.removeItem(JOIN_KEY); S.cur = { phase: 'kicked' }; render(true); } });
   S.db.on(`rooms/${room}/pen`, v => { S.pen = v; lockState(); });
   S.db.on(`rooms/${room}/cur`, v => { if (S.cur?.phase === 'kicked') return; S.cur = v; render(); });
+  // 老師按「🔄 同步」：重新連線，畫面和老師不同題就重畫
+  let firstSync = true;
+  S.db.on(`rooms/${room}/sync`, () => { if (firstSync) { firstSync = false; return; } resync(true); });
+  startWatchdog();
+}
+
+// ---------- 斷線保護（iPad 休眠、切到別的 App、Wi-Fi 不穩） ----------
+// 讀資料最多等 ms 毫秒，等不到就回傳 undefined，畫面先畫出來
+function getT(p, ms = 2500) {
+  return Promise.race([S.db.get(p), new Promise(r => setTimeout(() => r(undefined), ms))]).catch(() => undefined);
+}
+const sigOf = c => `${c?.phase || 'waiting'}|${c?.key}`;
+let syncing = false;
+async function resync(hard) {
+  if (syncing || !S.sid || S.cur?.phase === 'kicked') return;
+  syncing = true;
+  try {
+    if (hard) { S.db.reconnect(); await new Promise(r => setTimeout(r, 900)); }
+    const v = await getT(`rooms/${room}/cur`, 4000);
+    if (v === undefined || S.cur?.phase === 'kicked') return;
+    S.cur = v;
+    render(sigOf(v) !== S.shown);
+  } finally { syncing = false; }
+}
+function startWatchdog() {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resync(true); });
+  window.addEventListener('online', () => resync(true));
+  window.addEventListener('pageshow', e => { if (e.persisted) resync(true); });
+  if (S.db.mode !== 'firebase') return;
+  // 每 15 秒送一次心跳；伺服器 6 秒內沒回應，就當作連線卡住，重新連線
+  const P = `rooms/${room}/students/${S.sid}/beat`;
+  setInterval(async () => {
+    if (document.visibilityState !== 'visible' || S.cur?.phase === 'kicked') return;
+    const ok = await Promise.race([S.db.set(P, S.db.now()).then(() => true), new Promise(r => setTimeout(() => r(false), 6000))]).catch(() => false);
+    if (!ok) resync(true);
+    else if (S.cur && sigOf(S.cur) !== S.shown && !S.rendering) render(true);
+  }, 15000);
+}
+// 畫好了：告訴老師「我現在顯示的是哪一題」
+function shown(sig) {
+  S.shown = sig;
+  if (S.sid) S.db.set(`rooms/${room}/students/${S.sid}/on`, sig).catch(() => {});
 }
 
 // ---------- 狀態 ----------
@@ -108,20 +150,25 @@ function render(force = false) {
   S.unsubs.forEach(f => f()); S.unsubs = [];
   if (S.ani) { S.ani.stop(); S.ani = null; }
   S.cells = null;
-  if (phase === 'answering') renderAnswer();
-  else if (phase === 'revealed') renderReveal();
-  else if (phase === 'finished') renderFinal();
-  else if (phase === 'closed') msg('老師已經關閉這個教室。');
-  else if (phase === 'kicked') msg('老師請你先離開這個教室。');
-  else msg('等老師出題…');
+  const mySig = sigOf(c);
+  const job = phase === 'answering' ? renderAnswer : phase === 'revealed' ? renderReveal : phase === 'finished' ? renderFinal
+    : () => msg(phase === 'closed' ? '老師已經關閉這個教室。' : phase === 'kicked' ? '老師請你先離開這個教室。' : '等老師出題…');
+  S.rendering = true;
+  Promise.resolve().then(job).then(() => { if (sigOf(S.cur) === mySig) shown(mySig); })
+    .catch(err => { console.error(err); S.sig = ''; setTimeout(() => render(true), 1500); })
+    .finally(() => { S.rendering = false; });
 }
 function msg(t) { app.className = 's-app'; app.innerHTML = `${header()}<main class="s-msg"><div>${esc(t)}</div></main>`; }
 
 // ---------- 作答 ----------
 async function renderAnswer() {
   const c = S.cur, k = c.key;
-  S.sel = (await S.db.get(`rooms/${room}/sel/${k}/${S.sid}`)) || {};
+  const selP = `rooms/${room}/sel/${k}/${S.sid}`;
+  const sel0 = await getT(selP);
   if (S.cur.key !== k) return;
+  S.sel = sel0 || {};
+  // 網路慢、等不到：先畫出這一題，之後拿到資料再補上
+  if (sel0 === undefined) S.db.get(selP).then(v => { if (v && S.cur?.key === k && S.cells) { S.sel = v; drawClue(); lockState(); } }).catch(() => {});
   S.picks = []; S.focus = null; S.view = 0;
   const q = fromPublic(c.q);
   const n = c.clue.steps.length;
@@ -152,7 +199,8 @@ async function renderAnswer() {
   // 注音放在每一格田字格的右邊
   $('#cells').querySelectorAll('.cell-box').forEach((box, i) => box.insertAdjacentHTML('beforeend', `<span class="cell-zy">${n > 1 ? `<b>${numMark(i)}</b>` : ''}${zv(c.q.zy[i])}</span>`));
   S.db.set(`${P}/n`, n);
-  S.confirmed = !!(await S.db.get(`rooms/${room}/confirm/${k}/${S.sid}`));
+  S.confirmed = !!(await getT(`rooms/${room}/confirm/${k}/${S.sid}`));
+  if (S.cur?.key !== k) return;
   showConfirm();
   let seen = [];
   S.unsubs.push(S.db.on(`${P}/c`, v => {
@@ -418,7 +466,7 @@ async function showOverlay() {
 }
 
 async function renderFinal() {
-  const s = await S.db.get(`rooms/${room}/scores/${S.sid}`);
+  const s = await getT(`rooms/${room}/scores/${S.sid}`, 4000);
   app.className = 's-app';
   app.innerHTML = `${header()}<main class="s-final">${s ? `<div class="muted">這次的成績</div>
     <div class="final-row"><div><div class="final-score">${s.sel}</div><div class="muted">選線索</div></div><div><div class="final-score">${s.write}</div><div class="muted">寫字</div></div></div>

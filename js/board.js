@@ -303,6 +303,7 @@ async function restoreData(R) {
 }
 
 function setCur(c) {
+  if (!S.cur || S.cur.key !== c.key || S.cur.phase !== c.phase) { S.curAt = Date.now(); clearTimeout(S.lagT); S.lagT = setTimeout(renderWall, 4500); }
   S.cur = c;
   S.db.set(`rooms/${S.room}/cur`, c);
   renderStage(); renderTools(); renderTop();
@@ -402,6 +403,7 @@ async function exec(a, v, fromRemote = false) {
     case 'replay': if (c.phase === 'revealed') { S.ani?.replay(); patchCur({ ani: { ...(c.ani || {}), replay: now } }); } return;
     case 'zy': return patchCur({ zy: c.zy === false });
     case 'mean': return patchCur({ mean: !c.mean });
+    case 'sync': S.curAt = Date.now(); clearTimeout(S.lagT); S.lagT = setTimeout(renderWall, 4500); await S.db.set(`${R}/cur`, S.cur); return S.db.set(`${R}/sync`, now);
     case 'speak': {
       if (S.tts !== 'stopped') { TTS.togglePause(); return; }
       if (curPlan()) TTS.speak(stemSpeech(curPlan().q), st => { S.tts = st; renderTools(); });
@@ -524,7 +526,7 @@ function renderWrong() {
 function renderWall() {
   const el = $('#wall'); if (!el || !S.cur || S.cur.phase === 'waiting') { if (el) el.innerHTML = S.cur?.phase === 'waiting' ? '' : el.innerHTML; return; }
   const masked = S.masked ? new Set(Object.keys(S.students).filter(s => !S.unmasked.has(s))) : new Set([...S.unmasked]);
-  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked });
+  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked, lagCheck: Date.now() - (S.curAt || 0) > 4000 });
   paintThumbs(el, S.ink, stepsN());
 }
 
