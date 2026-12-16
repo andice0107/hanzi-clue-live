@@ -355,3 +355,11 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .chip.lag { background: var(--warn-bg); border-color: var(--warn); color: var(--warn-ink); font-weight: 700; }
 .s-top .ver { font-size: .6em; color: var(--muted); font-weight: 400; opacity: .6; }
 .sync-ov { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; font-size: 2rem; font-weight: 700; }
+/* 掃描器 App 內建瀏覽器的提示 */
+.inapp-ov { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; background: rgba(0,0,0,.75); padding: 1rem; }
+.inapp-box { background: var(--panel, #232833); color: var(--ink, #eee); border-radius: 20px; padding: 1.5rem 2rem; width: min(100%, 760px); display: flex; flex-direction: column; gap: 1rem; font-size: 1.4rem; text-align: center; }
+.inapp-box h2 { margin: 0; font-size: 2rem; }
+.inapp-box p { margin: 0; }
+.inapp-box .small { font-size: 1.1rem; color: var(--muted, #aab); }
+.inapp-box a.primary { display: block; text-decoration: none; padding: .6em; border-radius: 14px; font-size: 1.7rem; font-weight: 700; background: #7fbfa8; color: #102a22; }
+.inapp-box .link { background: none; border: 0; color: var(--muted, #aab); text-decoration: underline; font-size: 1.05rem; }

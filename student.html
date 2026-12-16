@@ -22,6 +22,34 @@
   window.addEventListener('unhandledrejection', function (e) { show(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
 })();
 </script>
+<script>
+// QR 掃描器 App 會用自己內建的簡易瀏覽器開網頁：切到背景或螢幕關掉時常會被暫停，換題就會跟不上。
+// 偵測到就請學生改用 Safari 開（iPadOS 17 以上可以一鍵開 Safari）。
+(function () {
+  var ua = navigator.userAgent || '';
+  var apple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var inApp = apple && /AppleWebKit/.test(ua) && (!/Safari\//.test(ua) || /FBAN|FBAV|Instagram|Line\/|MicroMessenger/.test(ua));
+  if (!inApp || sessionStorage.getItem('hcl-inapp-ok')) return;
+  var url = location.href;
+  var safari = 'x-safari-' + url;
+  var d = document.createElement('div');
+  d.className = 'inapp-ov';
+  d.innerHTML = '<div class="inapp-box"><h2>請改用 Safari 開啟</h2>' +
+    '<p>你現在是用「掃描器 App」裡面的瀏覽器開的，老師換題時畫面可能會跟不上。</p>' +
+    '<a class="primary big" href="' + safari + '">🧭 用 Safari 開啟</a>' +
+    '<button class="big" id="inappCopy">📋 複製連結</button>' +
+    '<p class="small">按了沒反應：請按「複製連結」，打開 Safari，在網址列貼上。<br>以後掃 QR code 請用 iPad 內建的「相機」App，會直接用 Safari 開。</p>' +
+    '<button class="link" id="inappGo">先用這個繼續（不建議）</button></div>';
+  document.addEventListener('DOMContentLoaded', function () {
+    document.body.appendChild(d);
+    document.getElementById('inappCopy').onclick = function () {
+      var b = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = '✅ 已複製，請打開 Safari 貼上'; }, function () { prompt('請長按複製這個連結：', url); });
+    };
+    document.getElementById('inappGo').onclick = function () { sessionStorage.setItem('hcl-inapp-ok', '1'); d.remove(); };
+  });
+})();
+</script>
 <script type="module" src="js/student.js"></script>
 </body>
 </html>
