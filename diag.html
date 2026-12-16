@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>連線檢查</title>
+<style>
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background: #1b1f27; color: #eee; }
+  h1 { font-size: 2rem; margin: .6em 1rem .3em; }
+  p.note { margin: 0 1rem 1rem; color: #aab; font-size: 1.2rem; }
+  table { width: calc(100% - 2rem); margin: 0 1rem; border-collapse: collapse; font-size: 1.4rem; }
+  td { padding: .55em .6em; border-bottom: 1px solid #333a48; vertical-align: top; }
+  td:first-child { width: 2.2em; font-size: 1.6rem; text-align: center; }
+  td:nth-child(2) { width: 38%; font-weight: 700; }
+  .ua { margin: 1rem; font-size: 1rem; color: #889; word-break: break-all; }
+  button { margin: 1rem; font-size: 1.4rem; padding: .5em 1.2em; border-radius: 12px; border: 0; background: #7fbfa8; color: #102; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>📡 連線檢查</h1>
+<p class="note">請在「卡住的學生 iPad」上打開這頁，等全部跑完（約 20 秒）後，把整個畫面拍照或截圖回傳。這一頁不會記錄任何學生資料。</p>
+<table id="t"></table>
+<button onclick="location.reload()">🔁 再檢查一次</button>
+<div class="ua" id="ua"></div>
+<script>
+// 先用最基本的寫法顯示裝置資訊，舊版 Safari 也看得到
+document.getElementById('ua').textContent = '裝置：' + navigator.userAgent + '　｜　網路：' + (navigator.onLine ? '有連線' : '沒有連線');
+function row(id, name) {
+  var tr = document.createElement('tr');
+  tr.id = id;
+  tr.innerHTML = '<td>⏳</td><td>' + name + '</td><td>檢查中…</td>';
+  document.getElementById('t').appendChild(tr);
+}
+function done(id, ok, msg) {
+  var tr = document.getElementById(id);
+  tr.children[0].textContent = ok === true ? '✅' : ok === false ? '❌' : '⚠️';
+  tr.children[2].textContent = msg;
+}
+row('mod', '新版程式（模組）');
+row('site', '網站檔案');
+row('fbjs', '同步程式下載');
+row('ws', '即時連線（WebSocket）');
+row('conn', '雲端連線狀態');
+row('rw', '寫入＋讀回');
+row('push', '即時通知速度');
+window.addEventListener('error', function (e) { done('mod', false, '程式錯誤：' + e.message); });
+setTimeout(function () { var c = document.getElementById('mod').children[0]; if (c.textContent === '⏳') done('mod', false, '這台 Safari 跑不動新版程式（可能 iPadOS 太舊）'); }, 8000);
+</script>
+<script type="module">
+done('mod', true, '可以執行');
+const T = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('超過 ' + ms / 1000 + ' 秒沒有回應')), ms))]);
+const t0 = () => performance.now();
+const sec = t => ((performance.now() - t) / 1000).toFixed(1) + ' 秒';
+
+let cfg = null;
+try {
+  const s = t0();
+  cfg = (await T(import('./js/config.js'), 10000)).FIREBASE_CONFIG;
+  await T(fetch('css/hcl.css', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); }), 10000);
+  done('site', true, '正常（' + sec(s) + '）');
+} catch (e) { done('site', false, e.message); }
+
+const host = cfg && new URL(cfg.databaseURL).host;
+// 直接測 WebSocket：學校網路或過濾軟體擋掉時，同步會改用很慢的備用方式
+(function () {
+  if (!host) return done('ws', false, '讀不到設定');
+  const s = t0();
+  let fin = false;
+  try {
+    const ws = new WebSocket('wss://' + host + '/.ws?v=5&ns=' + host.split('.')[0].replace('-default-rtdb', '') + '-default-rtdb');
+    ws.onopen = () => { if (fin) return; fin = true; done('ws', true, '可以建立（' + sec(s) + '）'); ws.close(); };
+    ws.onerror = () => { if (fin) return; fin = true; done('ws', false, '被擋住或連不上 → 這就是換題漏接的原因'); };
+    setTimeout(() => { if (fin) return; fin = true; done('ws', false, '10 秒都連不上 → 這就是換題漏接的原因'); try { ws.close(); } catch {} }, 10000);
+  } catch (e) { fin = true; done('ws', false, e.message); }
+})();
+
+let d = null, db = null;
+try {
+  const s = t0();
+  const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const appM = await T(import(FB + 'firebase-app.js'), 15000);
+  d = await T(import(FB + 'firebase-database.js'), 15000);
+  db = d.getDatabase(appM.initializeApp(cfg, 'diag'));
+  done('fbjs', true, '正常（' + sec(s) + '）');
+} catch (e) { done('fbjs', false, e.message); }
+
+if (db) {
+  const s = t0();
+  let seen = false;
+  d.onValue(d.ref(db, '.info/connected'), snap => { if (snap.val() && !seen) { seen = true; done('conn', true, '已連線（' + sec(s) + '）'); } });
+  setTimeout(() => { if (!seen) done('conn', false, '15 秒都沒連上'); }, 15000);
+
+  const id = 'diag' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const p = `rooms/${id}`;
+  try {
+    const s2 = t0();
+    await T(d.set(d.ref(db, p + '/x'), 1), 15000);
+    const v = (await T(d.get(d.ref(db, p + '/x')), 15000)).val();
+    done('rw', v === 1, v === 1 ? '正常（' + sec(s2) + '）' : '讀回的資料不對');
+    // 即時通知：寫入後，自己的監聽要多久收到
+    const s3 = t0();
+    let got = false;
+    const off = d.onValue(d.ref(db, p + '/y'), snap => { if (snap.val() && !got) { got = true; done('push', true, '收到（' + sec(s3) + '）'); off(); } });
+    setTimeout(() => d.set(d.ref(db, p + '/y'), Date.now()), 300);
+    setTimeout(() => { if (!got) done('push', false, '10 秒都沒收到'); }, 10000);
+    setTimeout(() => d.remove(d.ref(db, p)), 11000);
+  } catch (e) { done('rw', false, e.message); done('push', null, '前一項失敗，沒有測'); }
+} else { done('conn', null, '沒有測'); done('rw', null, '沒有測'); done('push', null, '沒有測'); }
+</script>
+</body>
+</html>
