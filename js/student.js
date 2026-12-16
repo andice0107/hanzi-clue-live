@@ -10,6 +10,7 @@ import { fmtSec, throttleTail } from './console.js';
 const app = $('#app');
 const room = new URLSearchParams(location.search).get('r');
 const JOIN_KEY = 'hcl-join';
+const VER = '1216c'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
 const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
 
 // ---------- 音效（老師可以統一關掉） ----------
@@ -83,7 +84,12 @@ async function join(sid, hand, existing) {
   S.db.on(`rooms/${room}/cur`, v => { if (S.cur?.phase === 'kicked') return; S.cur = v; render(); });
   // 老師按「🔄 同步」：重新連線，畫面和老師不同題就重畫
   let firstSync = true;
-  S.db.on(`rooms/${room}/sync`, () => { if (firstSync) { firstSync = false; return; } resync(true); });
+  // 直接重新整理整個頁面：拿到最新版程式、乾淨地重畫目前這一題（寫過的字和選過的線索都存在雲端，不會不見）
+  S.db.on(`rooms/${room}/sync`, () => {
+    if (firstSync) { firstSync = false; return; }
+    app.insertAdjacentHTML('beforeend', '<div class="sync-ov">🔄 和老師同步中…</div>');
+    setTimeout(() => location.reload(), 400);
+  });
   startWatchdog();
 }
 
@@ -136,7 +142,7 @@ const activeTi = () => { const n = S.cur.clue.steps.length; if (S.focus != null 
 function header() {
   const c = S.cur || {};
   return `<header class="s-top"><span class="who">${esc(S.sid || '')}</span>
-    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（跳過的）" : ""}` : ''}</span><span id="sTimer" class="s-timer"></span></header>`;
+    <span class="prog">${c.no ? `第 ${c.no} / ${c.total} 題${c.back ? "（跳過的）" : ""}` : ''}</span><span id="sTimer" class="s-timer"></span><small class="ver">${VER}</small></header>`;
 }
 
 function render(force = false) {
@@ -155,7 +161,7 @@ function render(force = false) {
     : () => msg(phase === 'closed' ? '老師已經關閉這個教室。' : phase === 'kicked' ? '老師請你先離開這個教室。' : '等老師出題…');
   S.rendering = true;
   Promise.resolve().then(job).then(() => { if (sigOf(S.cur) === mySig) shown(mySig); })
-    .catch(err => { console.error(err); S.sig = ''; setTimeout(() => render(true), 1500); })
+    .catch(err => { console.error(err); window.dispatchEvent(new ErrorEvent('error', { message: String(err && (err.stack || err.message) || err) })); S.sig = ''; setTimeout(() => render(true), 1500); })
     .finally(() => { S.rendering = false; });
 }
 function msg(t) { app.className = 's-app'; app.innerHTML = `${header()}<main class="s-msg"><div>${esc(t)}</div></main>`; }

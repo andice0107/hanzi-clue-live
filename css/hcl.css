@@ -353,3 +353,5 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .stage-clue .meaning-list .meaning { flex: 1 1 0; min-width: 14em; width: auto; }
 /* 學生畫面沒跟上目前這一題 */
 .chip.lag { background: var(--warn-bg); border-color: var(--warn); color: var(--warn-ink); font-weight: 700; }
+.s-top .ver { font-size: .6em; color: var(--muted); font-weight: 400; opacity: .6; }
+.sync-ov { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; font-size: 2rem; font-weight: 700; }

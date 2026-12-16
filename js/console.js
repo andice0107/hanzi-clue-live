@@ -46,7 +46,7 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
       ${B('speak', local.tts === 'playing' ? '⏸ 暫停唸' : local.tts === 'paused' ? '▶ 接著唸' : '🔊 讀題', { dis: !has })}
       ${B('mask', local.masked ? '👀 全開作答' : '🙈 全遮作答', { dis: !has })}
       ${B('pen', `全班畫筆：${c && c.penAll === false ? '關' : '開'}`, { dis: !has, cls: c && c.penAll === false ? 'warn' : '' })}
-      ${B('sync', '🔄 同步', { dis: !c, title: '學生畫面沒跟上時按這裡，全班重新連線、顯示目前這一題' })}
+      ${B('sync', '🔄 同步', { dis: !c, title: '學生畫面沒跟上時按這裡：全班學生平板重新整理，顯示目前這一題' })}
       ${!board && c && c.show ? B('unshow', '📺 停止投影', { cls: 'warn' }) : ''}
     </div>
     ${board ? '' : `<div class="tb-group">${B('scores', '📊 即時成績')} ${B('roster', '👥 名單')}</div>

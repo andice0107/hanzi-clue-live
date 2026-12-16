@@ -10,6 +10,18 @@
 </head>
 <body class="student">
 <div id="app"></div>
+<script>
+// 程式出錯時直接顯示在畫面下方，方便老師拍照回報
+(function () {
+  function show(m) {
+    var d = document.getElementById('errBar');
+    if (!d) { d = document.createElement('div'); d.id = 'errBar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#b3261e;color:#fff;font:16px/1.4 sans-serif;padding:.4em .8em;white-space:pre-wrap'; document.body.appendChild(d); }
+    d.textContent = '⚠ 程式錯誤（請拍照給老師）：' + m;
+  }
+  window.addEventListener('error', function (e) { show((e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+  window.addEventListener('unhandledrejection', function (e) { show(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+})();
+</script>
 <script type="module" src="js/student.js"></script>
 </body>
 </html>
