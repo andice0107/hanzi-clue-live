@@ -81,7 +81,7 @@ export function enableImageZoom(root) {
 
 // 題目（題幹）自動縮字：不管語詞、短句、長句，題目只佔「一行語詞」那麼高，
 // 句子長就把字縮小，不會擠到下面的線索區和田字格。
-export function fitStem(el) {
+export function fitStem(el, retry = 0) {
   if (!el) return;
   el.style.fontSize = '';
   const base = parseFloat(getComputedStyle(el).fontSize);
@@ -96,5 +96,9 @@ export function fitStem(el) {
     el.style.fontSize = f.toFixed(1) + 'px';
   }
   // 楷書字型還沒載完時量到的寬度不準，載完再算一次
-  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitStem(el));
+  // 注意：iPad Safari 的 fonts.ready 有時已經完成、status 卻還是 loading，直接接著呼叫會變成無限迴圈把整頁卡死。
+  // 所以最多重算 3 次，而且用 setTimeout 隔開。
+  if (retry < 3 && document.fonts && document.fonts.status !== 'loaded') {
+    document.fonts.ready.then(() => setTimeout(() => { if (el.isConnected) fitStem(el, retry + 1); }, 120));
+  }
 }

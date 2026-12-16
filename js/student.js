@@ -10,7 +10,7 @@ import { fmtSec, throttleTail } from './console.js';
 const app = $('#app');
 const room = new URLSearchParams(location.search).get('r');
 const JOIN_KEY = 'hcl-join';
-const VER = '1216e'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
+const VER = '1216f'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
 const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
 window.__hcls = S; // 測試用
 
