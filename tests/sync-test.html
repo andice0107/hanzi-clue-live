@@ -15,7 +15,7 @@ window.onerror = e => L('ERR ' + e);
   bd().getElementById('go').click();
   const ok = await until(() => bw().__hcl.room && bw().__hcl.code && bd().querySelector('.join-big'), 60000);
   L('board room ready ' + !!ok + ' mode=' + bw().__hcl.db.mode);
-  const S = bw().__hcl;
+  const S = bw().__hcl; bw().confirm = () => true;
   const sf = document.getElementById('s');
   sf.src = '../student.html?r=' + S.room;
   await until(() => sf.contentDocument.getElementById('code'));
