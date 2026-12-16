@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>換題同步自動測試</title>
+<style>body{margin:0;font:16px sans-serif;background:#111;color:#eee}#log{height:30vh;overflow:auto;white-space:pre-wrap;padding:6px;font:14px monospace}.f{display:flex;height:68vh}iframe{flex:1;border:1px solid #444;background:#fff}</style></head>
+<body><div id="log"></div><div class="f"><iframe id="b" src="../board.html"></iframe><iframe id="s"></iframe></div>
+<script>
+const L = m => { const d = document.getElementById('log'); d.textContent += new Date().toISOString().slice(11, 23) + ' ' + m + '\n'; d.scrollTop = 1e9; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = f(); if (v) return v; } catch {} await sleep(150); } return null; };
+window.onerror = e => L('ERR ' + e);
+(async () => {
+  const bw = () => document.getElementById('b').contentWindow, bd = () => bw().document;
+  await until(() => bd().getElementById('sampleBank'));
+  bd().getElementById('sampleBank').click();
+  await until(() => !bd().getElementById('go').disabled);
+  bd().getElementById('go').click();
+  const ok = await until(() => bw().__hcl.room && bw().__hcl.code && bd().querySelector('.join-big'), 60000);
+  L('board room ready ' + !!ok + ' mode=' + bw().__hcl.db.mode);
+  const S = bw().__hcl;
+  const sf = document.getElementById('s');
+  sf.src = '../student.html?r=' + S.room;
+  await until(() => sf.contentDocument.getElementById('code'));
+  const sd = sf.contentDocument;
+  sd.getElementById('code').value = S.code; sd.getElementById('sid').value = 'T1';
+  sd.querySelector('button[type=submit]').click();
+  await until(() => S.students && S.students.T1, 20000);
+  L('student joined');
+  bd().querySelector('[data-a=start]').click();
+  const SS = () => sf.contentWindow.__hcls;
+  for (let i = 0; i < 10; i++) {
+    const want = await until(() => S.cur && S.cur.key && S.cur.phase === 'answering' && S.cur.key, 20000);
+    const t0 = Date.now();
+    const got = await until(() => SS().shown === 'answering|' + want, 15000);
+    const prog = sf.contentDocument.querySelector('.prog')?.textContent;
+    L(`Q${S.cur.no} ${S.cur.clue.kind}${S.cur.clue.steps.length} key=${want}: student ${got ? 'OK ' + (Date.now() - t0) + 'ms' : 'STUCK shown=' + SS().shown + ' cur=' + (SS().cur && SS().cur.key) + ' sig=' + SS().sig + ' rendering=' + SS().rendering} prog=${prog}`);
+    const err = sf.contentDocument.getElementById('errBar'); if (err) L('  student errBar: ' + err.textContent);
+    if (S.cur.idx + 1 >= S.cur.total) break;
+    bd().querySelector('[data-a=next]').click();
+    await sleep(500);
+    bd().querySelectorAll('.modal button.primary, .confirm-box button.primary').forEach(b => b.click());
+    await until(() => S.cur.key !== want, 10000);
+  }
+  L('DONE');
+})();
+</script></body></html>
