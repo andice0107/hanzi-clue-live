@@ -10,7 +10,7 @@ import { fmtSec, throttleTail } from './console.js';
 const app = $('#app');
 const room = new URLSearchParams(location.search).get('r');
 const JOIN_KEY = 'hcl-join';
-const VER = '1216d'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
+const VER = '1216e'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
 const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
 
 // ---------- 音效（老師可以統一關掉） ----------
@@ -35,6 +35,7 @@ function renderJoin(msg = '') {
   app.className = 's-app center';
   app.innerHTML = `<form id="joinForm" class="join-form">
     <h1>加入練習</h1>
+      ${/iPad|iPhone|Macintosh/.test(navigator.userAgent) ? '<div class="safari-tip">📱 請用 iPad 的「<b>相機</b>」App 掃 QR code。如果是用控制中心的「掃描碼」打開的，請先點畫面上的 <b>🧭 Safari 圖示</b>（在 Safari 中打開），再加入，換題才不會跟不上。</div>' : ''}
     <label>認證碼<input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="看老師的大螢幕"></label>
     <label>你的代號（英文或數字）<input id="sid" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="例如 A01"></label>
     <div class="hand-pick"><span>你用哪一隻手寫字？</span>

@@ -363,3 +363,4 @@ svg.ani polyline { fill: none; stroke: var(--good); stroke-width: 280; stroke-li
 .inapp-box .small { font-size: 1.1rem; color: var(--muted, #aab); }
 .inapp-box a.primary { display: block; text-decoration: none; padding: .6em; border-radius: 14px; font-size: 1.7rem; font-weight: 700; background: #7fbfa8; color: #102a22; }
 .inapp-box .link { background: none; border: 0; color: var(--muted, #aab); text-decoration: underline; font-size: 1.05rem; }
+.safari-tip { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: .6em .9em; font-size: 1.15rem; line-height: 1.5; }
