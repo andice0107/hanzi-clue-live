@@ -32,6 +32,8 @@ window.onerror = e => L('ERR ' + e);
     const got = await until(() => SS().shown === 'answering|' + want, 15000);
     const prog = sf.contentDocument.querySelector('.prog')?.textContent;
     L(`Q${S.cur.no} ${S.cur.clue.kind}${S.cur.clue.steps.length} key=${want}: student ${got ? 'OK ' + (Date.now() - t0) + 'ms' : 'STUCK shown=' + SS().shown + ' cur=' + (SS().cur && SS().cur.key) + ' sig=' + SS().sig + ' rendering=' + SS().rendering} prog=${prog}`);
+    // 模擬學生：點一張卡、按確認
+    try { const d = sf.contentDocument; d.querySelector('#clue [data-pick]')?.click(); await sleep(200); d.getElementById('chk')?.click(); await sleep(200); if (i % 2) d.getElementById('confirmBtn')?.click(); await sleep(300); } catch (e) { L('  sim err ' + e); }
     const err = sf.contentDocument.getElementById('errBar'); if (err) L('  student errBar: ' + err.textContent);
     if (S.cur.idx + 1 >= S.cur.total) break;
     bd().querySelector('[data-a=next]').click();
