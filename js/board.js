@@ -71,7 +71,8 @@ function renderSetup() {
 
     ${miss.length ? `<section class="pcard wide">
       <h2>② 缺部件資料的字（共 ${miss.length} 個）</h2>
-      <p class="muted">這些字在共用的部件對照表裡還沒有拆法，沒辦法做成部件池或選部首。每個字請選一種做法：</p>
+      <p class="muted">這些字在共用的部件對照表裡還沒有拆法，沒辦法做成部件池或選部首。每個字請選一種做法，或用下面的按鍵一次全部設定：</p>
+      <div class="row fb-all"><b>一鍵全部：</b><button type="button" data-fb-all="pick" ${miss.some(m => m.hasOpts) ? '' : 'disabled'}>🔤 全部改成「選字」</button><button type="button" data-fb-all="ai">🤖 全部請 AI 補部件池</button></div>
       <table class="miss"><tr><th>字</th><th>原本的線索</th><th>這次的做法</th></tr>
       ${miss.map(m => `<tr><td class="kai big-ch">${esc(m.ch)}</td><td>${CLUES[m.clue].label}</td><td>
         <label><input type="radio" name="fb-${esc(m.ch)}" value="pick" ${S.fallback[m.ch] !== 'ai' ? 'checked' : ''} ${m.hasOpts ? '' : 'disabled'}> 改成「選字」${m.hasOpts ? '' : '（題庫沒有候選字，不能用）'}</label>
@@ -195,6 +196,17 @@ app.addEventListener('click', async e => {
   if (!app.classList.contains('b-setup')) return;
   const t = e.target;
   if (t.id === 'sampleBank') { const raw = await (await fetch('samples/sample-bank.json')).json(); setBank(normalizeBank(raw, 'sample-bank')); }
+  else if (t.dataset.fbAll) {
+    // 一鍵全部：沒有候選字的字不能改成選字，維持「請 AI 補部件池」
+    const v = t.dataset.fbAll;
+    for (const m of missingChars()) {
+      const val = v === 'pick' && !m.hasOpts ? 'ai' : v;
+      S.fallback[m.ch] = val;
+      const r = app.querySelector(`input[name="fb-${CSS.escape(m.ch)}"][value="${val}"]`);
+      if (r) r.checked = true;
+    }
+    saveFallback(); updateAiReq(); updatePlanInfo();
+  }
   else if (t.id === 'preview') previewAll();
   else if (t.id === 'copyReq') { navigator.clipboard?.writeText($('#aiReq').value); t.textContent = '✓ 已複製'; }
   else if (t.id === 'clearUsed') { sessionStorage.removeItem('hcl-used-' + (S.bank?.title || '')); updatePlanInfo(); }
