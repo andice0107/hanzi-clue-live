@@ -3,7 +3,7 @@ import { openDb } from './db.js';
 import { $, $$, esc, randomString, shuffle, sha256, showModal, fitStem } from './util.js';
 import { applyTheme, THEMES } from './theme.js';
 import { CLUES, STEMS, normalizeBank, readBankFile, stemHtml, stemSpeech, publicQuestion, numMark } from './bank.js';
-import { loadPartsMap, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
+import { loadPartsMap, mergeParts, checkParts, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
 import { buildClue, clueProblem, revealData } from './clue.js';
 import { autoFold, fitRows, moreHtml, toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
 import * as TTS from './tts.js';
@@ -142,7 +142,7 @@ function updateAiReq() {
   if (!ta) return;
   const list = missingChars().filter(m => S.fallback[m.ch] === 'ai' || !m.hasOpts).map(m => m.ch);
   $('.ai-req').classList.toggle('hidden', !list.length);
-  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後再合併到 GitHub（andice0107/hanzi-component-detective）的 hanzi_parts_strokes.json；如果你不能上傳 GitHub，就把合併好的完整 json 檔給我。合併完成後請告訴我，我重新整理出題工具的網頁，就能用部件池（字根組字）出這些字。`;
+  ta.value = `請用技能「漢字部件筆畫繪圖」（hanzi-part-drawing-from-strokes），幫我把這些字補進 hanzi-component-detective 的 hanzi_parts_strokes.json：${list.join('、')}。照「部件提示原則.md」用教育部筆劃拆到最細且有意義的部件，並標出部首。先給我部件檢查圖，我確認後，請把拆法寫進我的題庫檔最外層的「parts」欄（格式見「給 AI 的使用與轉檔說明」），把改好的題庫檔給我；我重新載入題庫，就能用部件池（字根組字）出這些字。如果我說也要給其他工具用，再把這些字「加」進 GitHub（andice0107/hanzi-component-detective）的 hanzi_parts_strokes.json，不可以整份覆蓋。`;
 }
 function usedSet() { try { return new Set(JSON.parse(sessionStorage.getItem('hcl-used-' + (S.bank?.title || '')) || '[]')); } catch { return new Set(); } }
 function updatePlanInfo() {
@@ -226,7 +226,18 @@ app.addEventListener('drop', e => {
 async function loadBank(file) {
   try { setBank(await readBankFile(file)); } catch (err) { alert(err.message); }
 }
-function setBank(b) { S.bank = b; S.resume = null; renderSetup(); }
+function setBank(b) { S.bank = b; S.resume = null; useBankParts(); renderSetup(); }
+// 題庫檔自帶部件 → 和共用對照表合併；筆劃數不對的字丟掉並提醒
+async function useBankParts() {
+  S.map = mergeParts(S.baseMap, S.bank && S.bank.parts);
+  const b = S.bank;
+  if (!b || !S.baseMap || !Object.keys(b.parts || {}).length || b.partsChecked) return;
+  b.partsChecked = true;
+  const bad = await checkParts(b.parts);
+  if (!bad.length) return;
+  for (const x of bad) { delete b.parts[Array.from(x)[0]]; b.warns.push(`部件資料「${x}」，這個字改查共用對照表`); }
+  if (S.bank === b) { S.map = mergeParts(S.baseMap, b.parts); renderSetup(); }
+}
 async function loadSave(file) {
   try {
     const d = JSON.parse(await file.text());
@@ -234,6 +245,7 @@ async function loadSave(file) {
     S.bank = normalizeBank(d.bankRaw, d.bankTag);
     S.set = { ...DEFAULTS, ...d.settings }; S.fallback = d.fallback || {};
     S.resume = d;
+    useBankParts();
     renderSetup();
   } catch (err) { alert('讀不到存檔：' + err.message); }
 }
@@ -748,7 +760,7 @@ async function init() {
   S.db = await openDb();
   if (S.db.mode === 'local') document.body.insertAdjacentHTML('afterbegin', '<div class="mode-note local-note">單機測試模式：只有這台電腦的分頁能互相連線。</div>');
   renderSetup();
-  try { S.map = await loadPartsMap(); } catch (err) { S.mapErr = String(err.message || err); }
+  try { S.baseMap = await loadPartsMap(); await useBankParts(); } catch (err) { S.mapErr = String(err.message || err); }
   renderSetup();
 }
 init();

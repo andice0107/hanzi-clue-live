@@ -11,6 +11,10 @@
 //   "time": 60                                                   // 可省略
 // }
 // 一題框出兩個以上不同的目標字＝題組（每個目標字算一題）。
+//
+// 部件資料也可以直接寫在題庫檔裡（和 items 同一層），優先於共用的部件筆劃對照表：
+// "parts": { "榮": [["火","1-4"],["火","5-8"],["冖","9-10"],["木","11-14"]] }
+// 筆劃從 1 算起、依教育部筆順；同一字只寫一個部件＝不能再拆。
 import { esc } from './util.js';
 
 export const CLUES = {
@@ -93,12 +97,31 @@ function normItem(r, i, errors, warns, tag) {
   return q;
 }
 
+const SPEC_RE = /^\d+(-\d+)?(,\d+(-\d+)?)*$/;
+// 題庫檔自帶的部件資料：{字: [[部件, "1-4"], ...]}
+function normParts(rawParts, warns) {
+  const out = {};
+  if (!rawParts || typeof rawParts !== 'object' || Array.isArray(rawParts)) return out;
+  for (const [k, v] of Object.entries(rawParts)) {
+    const ch = (String(k).match(HAN_G) || [])[0];
+    const list = Array.isArray(v) ? v : [];
+    const ok = list.map(e => Array.isArray(e) ? [String(e[0] ?? '').trim(), String(e[1] ?? '').replace(/\s/g, '')]
+      : e && typeof e === 'object' ? [String(e.name ?? e.部件 ?? '').trim(), String(e.strokes ?? e.筆劃 ?? '').replace(/\s/g, '')] : null);
+    if (!ch || !ok.length || ok.some(e => !e || !e[0] || !SPEC_RE.test(e[1]))) { warns.push(`部件資料「${k}」格式不對，這個字改查共用對照表`); continue; }
+    const idx = ok.flatMap(([, sp]) => sp.split(',').flatMap(r => { const [a, b] = r.split('-').map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); }));
+    if (new Set(idx).size !== idx.length) { warns.push(`部件資料「${ch}」有筆劃重複算到兩個部件，這個字改查共用對照表`); continue; }
+    out[ch] = ok;
+  }
+  return out;
+}
+
 export function normalizeBank(raw, tag = 'bank') {
   const errors = [], warns = [];
   const list = Array.isArray(raw) ? raw : raw.items || raw.questions || [];
   const items = [];
   list.forEach((r, i) => { const q = normItem(r, i, errors, warns, tag); if (q) items.push(q); });
-  return { title: raw.title || tag, items, errors, warns, raw, tag };
+  const parts = Array.isArray(raw) ? {} : normParts(raw.parts ?? raw.部件, warns);
+  return { title: raw.title || tag, items, errors, warns, raw, tag, parts };
 }
 
 export async function readBankFile(file) {

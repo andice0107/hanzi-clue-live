@@ -33,6 +33,25 @@ export function loadPartsMap() {
   return mapPromise;
 }
 
+// 題庫檔自帶的部件資料蓋過共用對照表（只影響這次上課，不會改到共用表）
+export function mergeParts(base, parts) {
+  if (!base) return base;
+  if (!parts || !Object.keys(parts).length) return base;
+  return { ...base, '字': { ...(base['字'] || {}), ...parts } };
+}
+
+// 檢查題庫自帶部件的筆劃有沒有超過這個字的總筆劃數
+export async function checkParts(parts) {
+  const bad = [];
+  for (const [ch, list] of Object.entries(parts || {})) {
+    const s = await loadStrokes(ch);
+    if (!s) { bad.push(`${ch}（找不到筆劃資料）`); continue; }
+    const max = Math.max(...list.flatMap(([, sp]) => strokeIdx(sp))) + 1;
+    if (max > s.length) bad.push(`${ch}（寫到第 ${max} 筆，但這個字只有 ${s.length} 筆）`);
+  }
+  return bad;
+}
+
 export function loadStrokes(ch) {
   if (!strokeCache.has(ch)) {
     const hex = ch.codePointAt(0).toString(16);
