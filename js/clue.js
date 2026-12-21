@@ -39,7 +39,8 @@ export async function buildClue(map, q, settings, fallback = {}) {
           key.set(k, cards.length);
           cards.push({ ...c, label, own: true });
         }
-        mine.push(key.get(k));
+        // 同一個部件在字裡出現兩次（例如 榮 的兩個 火）：只要選那一張卡一次
+        if (!mine.includes(key.get(k))) mine.push(key.get(k));
       }
       ansIdx.push(mine);
     }

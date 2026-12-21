@@ -149,7 +149,8 @@ function updatePlanInfo() {
   const el = $('#planInfo'); if (!el || !S.bank) return;
   const p = makePlan(true);
   const t = p.reduce((a, q) => a + q.targets.length, 0);
-  el.textContent = `這次會出 ${p.length} 題（${t} 個目標字）`;
+  const skip = S.map ? S.bank.items.filter(q => !usable(q)).length : 0;
+  el.textContent = `這次會出 ${p.length} 題（${t} 個目標字）${skip ? `｜另有 ${skip} 題缺部件資料，這次先跳過` : ''}`;
   const u = $('#usedInfo'); if (u) u.textContent = `已出過 ${usedSet().size} 題`;
 }
 

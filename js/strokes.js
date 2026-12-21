@@ -26,7 +26,7 @@ const strokeCache = new Map();
 
 export function loadPartsMap() {
   if (!mapPromise) {
-    mapPromise = fetch(MAP_URL, { cache: 'no-cache' })
+    mapPromise = fetch(MAP_URL + '?t=' + Date.now(), { cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .catch(err => { mapPromise = null; throw err; });
   }
