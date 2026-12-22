@@ -424,6 +424,14 @@ async function exec(a, v, fromRemote = false) {
       S.masked = false;
       return setCur({ ...c, phase: 'revealed', open: false, endsAt: null, pausedLeft: null, reveal: await revealOf(curPlan()), ani: { replay: now } });
     }
+    case 'review': if (c.phase === 'revealed' || c.closed) return patchCur({ review: !c.review }); return;
+    case 'allOk': case 'allBad': {
+      if (!(c.phase === 'revealed' || c.closed)) return;
+      const v = a === 'allOk' ? 1 : 0, n = stepsN(), ids = Object.keys(S.students);
+      if (!ids.length) return;
+      if (!fromRemote && !confirm(`確定要把全班 ${ids.length} 位學生這一題都打 ${v ? '✔' : '✖'} 嗎？（之後還是可以一個一個改）`)) return;
+      return S.db.set(`${R}/marks/${c.key}`, Object.fromEntries(ids.map(sid => [sid, Object.fromEntries(Array.from({ length: n }, (_, i) => [i, v]))])));
+    }
     case 'skip': if (c.phase === 'revealed') { S.ani?.skip(); patchCur({ ani: { ...(c.ani || {}), skip: now } }); } return;
     case 'replay': if (c.phase === 'revealed') { S.ani?.replay(); patchCur({ ani: { ...(c.ani || {}), replay: now } }); } return;
     case 'zy': return patchCur({ zy: c.zy === false });
@@ -517,21 +525,26 @@ function renderStage() {
   if (c.phase === 'finished') { el.innerHTML = '<div class="done-msg">這一回練習結束了 🎉<div class="row" style="justify-content:center"><button class="primary big" id="againScores">📊 看成績</button><button class="big" id="toSetup2">⚙ 回到設定頁</button></div></div>'; $('#againScores').onclick = showScores; $('#toSetup2').onclick = backToSetup; return; }
   const p = curPlan();
   const revealed = c.phase === 'revealed';
+  // 檢討題目：結束作答或公布答案以後，再把完整的線索秀出來（正確的標綠色）
+  const review = !!c.review && (revealed || c.closed);
   const stemLen = String(p.q.text || '').replace(/[［］]/g, '').length;
   el.innerHTML = `<div class="stage-stem ${c.zy === false ? 'nozy' : ''} ${stemLen > 15 ? 'long' : stemLen > 8 ? 'mid' : ''} ${(c.clue?.cards?.length || 0) > 8 ? 'many' : ''}">${stemHtml(p.q, { revealed })}</div>
-    <div class="stage-body">${revealed ? `<div class="ani-box" id="bAni"></div><div class="wrong-box" id="wrongBox"></div>` : `<div class="stage-clue">${clueBoardHtml(c)}</div>`}</div>`;
+    <div class="stage-body">${review ? `<div class="stage-clue review">${clueBoardHtml(c, S.built[c.key]?.sec.answers)}</div>${revealed ? '<div class="wrong-box" id="wrongBox"></div>' : ''}` : revealed ? `<div class="ani-box" id="bAni"></div><div class="wrong-box" id="wrongBox"></div>` : `<div class="stage-clue">${clueBoardHtml(c)}</div>`}</div>`;
   fitStem($('.stage-stem .stem'));
-  if (revealed) {
+  if (review) renderWrong();
+  else if (revealed) {
     S.ani = strokeAnimation($('#bAni'), c.reveal.strokes || []);
     renderWrong();
   }
 }
-// 大屏上的線索：和學生看到的一樣，不標答案
-function clueBoardHtml(c) {
+// 大屏上的線索：和學生看到的一樣，不標答案；檢討時（ans）把正確的標綠色
+function clueBoardHtml(c, ans = null) {
   const cl = c.clue, n = cl.steps.length;
-  if (cl.kind === 'pool') return `<div class="cards board">${cl.cards.map(cd => `<div class="card">${cardSvg(cd)}</div>`).join('')}</div>${c.mean && (cl.meaning || []).some(Boolean) ? `<div class="meaning-list">${cl.meaning.map((m, ti) => m ? `<div class="meaning">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}💡 部首${esc(m)}</div>` : '').join('')}</div>` : ''}`;
-  if (cl.kind === 'pick') return cl.opts.map((o, ti) => `<div class="opts board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}${o.map(ch => `<div class="opt kai">${esc(ch)}</div>`).join('')}</div>`).join('');
-  return cl.cards.map((cards, ti) => `<div class="rad-row board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}<div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cards.map(cd => `<div class="card">${cardSvg(cd)}</div>`).join('')}</div>${c.mean ? `<div class="meaning">💡 部首${esc(cl.meaning[ti] || '')}</div>` : ''}</div>`).join('');
+  const ok = (ti, i) => (ans && (ans[ti] || []).includes(i) ? ' ok' : '');
+  const okAny = i => (ans && ans.some(a => (a || []).includes(i)) ? ' ok' : '');
+  if (cl.kind === 'pool') return `<div class="cards board">${cl.cards.map((cd, i) => `<div class="card${okAny(i)}">${cardSvg(cd)}</div>`).join('')}</div>${c.mean && (cl.meaning || []).some(Boolean) ? `<div class="meaning-list">${cl.meaning.map((m, ti) => m ? `<div class="meaning">${n > 1 ? `<b>${numMark(ti)}</b> ` : ''}💡 部首${esc(m)}</div>` : '').join('')}</div>` : ''}`;
+  if (cl.kind === 'pick') return cl.opts.map((o, ti) => `<div class="opts board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}${o.map((ch, i) => `<div class="opt kai${ok(ti, i)}">${esc(ch)}</div>`).join('')}</div>`).join('');
+  return cl.cards.map((cards, ti) => `<div class="rad-row board">${n > 1 ? `<b>${numMark(ti)}</b>` : ''}<div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cards.map((cd, i) => `<div class="card${ok(ti, i)}">${cardSvg(cd)}</div>`).join('')}</div>${c.mean ? `<div class="meaning">💡 部首${esc(cl.meaning[ti] || '')}</div>` : ''}</div>`).join('');
 }
 function labelOf(ti, idx) {
   const c = S.cur, sec = S.built[c.key].sec;
@@ -551,7 +564,13 @@ function renderWrong() {
 function renderWall() {
   const el = $('#wall'); if (!el || !S.cur || S.cur.phase === 'waiting') { if (el) el.innerHTML = S.cur?.phase === 'waiting' ? '' : el.innerHTML; return; }
   const masked = S.masked ? new Set(Object.keys(S.students).filter(s => !S.unmasked.has(s))) : new Set([...S.unmasked]);
-  el.innerHTML = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked, lagCheck: Date.now() - (S.curAt || 0) > 4000 });
+  const html = gridHtml({ students: S.students, cur: S.cur, sel: S.sel, marks: S.marks, pre: S.pre, pen: S.pen, confirm: S.confirm, masked, lagCheck: Date.now() - (S.curAt || 0) > 4000 });
+  // 內容沒變就不重畫（學生每 15 秒回報一次連線，重畫會讓縮圖一直閃）
+  if (html === el._html && el.firstChild) return;
+  el._html = html;
+  const top = el.scrollTop;
+  el.innerHTML = html;
+  el.scrollTop = top;
   paintThumbs(el, S.ink, stepsN());
 }
 

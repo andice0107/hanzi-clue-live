@@ -1,3 +1,4 @@
+import { observeSize } from './util.js';
 // 田字格手寫板
 // 每一格分開記錄學生筆劃（s）和老師筆劃（t），座標是 0~1 的相對位置。
 // 學生只能擦、復原、清除自己的筆劃；老師協作時也只能動老師自己的筆劃。
@@ -198,7 +199,7 @@ export class InkCell {
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => this.up());
-    new ResizeObserver(() => this.redraw()).observe(canvas);
+    observeSize(canvas, () => this.redraw());
     LIVE.add(this);
   }
 
@@ -324,7 +325,7 @@ export function buildCells(container, n, { own = 's', grid = true, teacher = fal
     cells.push(cell);
   }
   layoutCells(container, n);
-  new ResizeObserver(() => layoutCells(container, n)).observe(container);
+  observeSize(container, () => layoutCells(container, n)).done();
   return cells;
 }
 

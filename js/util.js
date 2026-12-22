@@ -102,3 +102,28 @@ export function fitStem(el, retry = 0) {
     document.fonts.ready.then(() => setTimeout(() => { if (el.isConnected) fitStem(el, retry + 1); }, 120));
   }
 }
+
+// 安全的「大小改變就重排」：
+// 1) 等到下一個畫面才重排（不會在同一個畫面裡一直觸發，Safari 就不會報 ResizeObserver loop）
+// 2) 重排後記下大小；只有「外面」真的改變大小（差 2px 以上）才再排，不會被自己的重排觸發
+// 3) 一秒內排太多次（兩個區塊互相推擠）就先停一下，畫面不會一直閃
+export function observeSize(targets, fn) {
+  const els = (Array.isArray(targets) ? targets : [targets]).filter(Boolean);
+  const size = el => [el.clientWidth, el.clientHeight];
+  let last = null, raf = 0, runs = [], pausedUntil = 0;
+  const changed = () => !last || els.some((el, i) => Math.abs(size(el)[0] - last[i][0]) > 2 || Math.abs(size(el)[1] - last[i][1]) > 2);
+  const run = () => {
+    raf = 0;
+    if (!els[0].isConnected) { ro.disconnect(); return; }
+    if (!changed()) return;
+    const now = performance.now();
+    if (now < pausedUntil) { raf = 0; setTimeout(() => { if (!raf) raf = requestAnimationFrame(run); }, pausedUntil - now); return; }
+    runs = runs.filter(t => now - t < 1000); runs.push(now);
+    if (runs.length > 6) { pausedUntil = now + 1000; runs = []; }
+    fn();
+    last = els.map(size);
+  };
+  const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(run); });
+  els.forEach(el => ro.observe(el));
+  return { done() { last = els.map(size); }, stop() { ro.disconnect(); } };
+}

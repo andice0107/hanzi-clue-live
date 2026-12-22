@@ -39,6 +39,9 @@ export function toolbarHtml(c, { board = false, local = {} } = {}) {
       ${B('reveal', '💡 公布答案', { dis: !ans, cls: 'reveal' })}
       ${B('skip', '⏭ 略過筆順', { dis: !rev })}
       ${B('replay', '🔁 重播筆順', { dis: !rev })}
+      ${B('review', c && c.review ? '📋 收起檢討' : '📋 檢討', { dis: !(rev || (ans && c.closed)), on: !!(c && c.review), title: '結束作答以後，把這一題的完整題目和線索（部件、部首、選項）再秀出來，正確的會標綠色' })}
+      ${B('allOk', '✔ 全對', { dis: !(rev || (ans && c.closed)), title: '一鍵批改：全班這一題每個字都打 ✔' })}
+      ${B('allBad', '✖ 全錯', { dis: !(rev || (ans && c.closed)), title: '一鍵批改：全班這一題每個字都打 ✖' })}
     </div>
     <div class="tb-group">
       ${B('zy', `注音：${c && c.zy !== false ? '開' : '關'}`, { on: c && c.zy !== false, dis: !has })}

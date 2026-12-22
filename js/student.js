@@ -1,5 +1,5 @@
 import { openDb } from './db.js';
-import { $, esc, sha256, ID_PATTERN, stripNonAlnum, fitStem } from './util.js';
+import { $, esc, sha256, ID_PATTERN, stripNonAlnum, fitStem, observeSize } from './util.js';
 import { buildCells, cellData, paintInkThumb } from './ink.js';
 import { applyTheme } from './theme.js';
 import { stemHtml, fromPublic, numMark, zv } from './bank.js';
@@ -10,7 +10,7 @@ import { fmtSec, throttleTail } from './console.js';
 const app = $('#app');
 const room = new URLSearchParams(location.search).get('r');
 const JOIN_KEY = 'hcl-join';
-const VER = '1216f'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
+const VER = '1222a'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
 const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
 window.__hcls = S; // 測試用
 
@@ -38,7 +38,7 @@ function renderJoin(msg = '') {
     <h1>加入練習</h1>
       ${/iPad|iPhone|Macintosh/.test(navigator.userAgent) ? '<div class="safari-tip">📱 請用 iPad 的「<b>相機</b>」App 掃 QR code。如果是用控制中心的「掃描碼」打開的，請先點畫面上的 <b>🧭 Safari 圖示</b>（在 Safari 中打開），再加入，換題才不會跟不上。</div>' : ''}
     <label>認證碼<input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="看老師的大螢幕"></label>
-    <label>你的代號（英文或數字）<input id="sid" type="text" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="例如 A01"></label>
+    <label>你的學號（4 個數字）<input id="sid" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="4" placeholder="例如 0312"></label>
     <div class="hand-pick"><span>你用哪一隻手寫字？</span>
       <label><input type="radio" name="hand" value="right" checked> ✋ 右手</label>
       <label><input type="radio" name="hand" value="left"> 🤚 左手</label></div>
@@ -46,7 +46,7 @@ function renderJoin(msg = '') {
     <button class="primary big" type="submit">加入</button>
   </form>`;
   const sidIn = $('#sid');
-  const clean = () => { const v = stripNonAlnum(sidIn.value); if (v !== sidIn.value) sidIn.value = v; };
+  const clean = () => { const v = stripNonAlnum(sidIn.value).replace(/\D/g, '').slice(0, 4); if (v !== sidIn.value) sidIn.value = v; };
   sidIn.addEventListener('input', e => { if (!e.isComposing) clean(); });
   sidIn.addEventListener('compositionend', clean);
   $('#code').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
@@ -55,7 +55,7 @@ function renderJoin(msg = '') {
     clean();
     const code = $('#code').value.trim(), sid = sidIn.value.trim();
     const hand = app.querySelector('input[name=hand]:checked').value;
-    if (!ID_PATTERN.test(sid)) return renderJoin('代號只能用英文字母或數字。');
+    if (!/^\d{4}$/.test(sid) || !ID_PATTERN.test(sid)) return renderJoin('學號要輸入 4 個數字。');
     const meta = await S.db.get(`rooms/${room}/meta`);
     if (!meta) return renderJoin('找不到這個教室，請重新掃描 QR code。');
     if (await sha256(meta.salt + code) !== meta.codeHash) return renderJoin('認證碼不對，請再看一次老師的大螢幕。');
@@ -252,20 +252,48 @@ function drawClue() {
     body = `<div class="rad-row"><div class="card rest">${cardSvg(cl.rest[ti])}</div><span class="plus">＋</span><div class="cards">${cl.cards[ti].map((cd, i) => `<button class="card ${cls(i)}" ${dp(i)}>${cardSvg(cd)}</button>`).join('')}</div></div>
       <div class="meaning ${c.mean ? '' : 'hidden'}">💡 部首${esc(cl.meaning[ti] || '')}</div>`;
   }
-  box.innerHTML = allDone ? `${head}${body}` : `${head}${body}<div class="clue-act"><button class="primary big" id="chk">確定</button>
+  const html = allDone ? `${head}${body}` : `${head}${body}<div class="clue-act"><button class="primary big" id="chk">確定</button>
     <span id="clueMsg" class="clue-msg">${st.tries ? `再想想看（已經試 ${st.tries} 次）` : ''}</span>
     ${st.tries >= 3 ? '<button id="giveUp">先寫寫看</button>' : ''}</div>`;
+  // 只是點卡片（選／取消）時，版面結構一樣：只換樣式，不重畫整個線索區（避免閃動、卡片跳來跳去）
+  if (patchSame(box, html)) {
+    app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
+    app.querySelectorAll('#cells .cell-box').forEach((el, i) => el.classList.toggle('focus', !allDone && i === ti));
+    return;
+  }
+  box.innerHTML = html;
   app.querySelectorAll('.s-stem .tg').forEach(el => el.classList.toggle('active', Number(el.dataset.ti) === ti));
   app.querySelectorAll('#cells .cell-box').forEach((el, i) => el.classList.toggle('focus', !allDone && i === ti));
   fitCards(box);
-  // 版面還在排的時候量到的大小可能不準：排好後再算一次，畫面大小改變（轉向、縮放）也重算
-  requestAnimationFrame(() => requestAnimationFrame(() => fitCards(box)));
-  setTimeout(() => fitCards(box), 400);
-  if (!box.dataset.fit) {
-    box.dataset.fit = '1';
-    const ro = new ResizeObserver(() => fitCards(box));
-    ro.observe(box); if (box.parentElement) ro.observe(box.parentElement);
-  }
+  // 版面還在排的時候量到的大小可能不準：排好後再算一次（字型晚到也再算一次）；畫面大小改變（轉向、縮放）也重算
+  const again = () => { if (box.isConnected) { fitCards(box); box._obs?.done(); } };
+  requestAnimationFrame(() => requestAnimationFrame(again));
+  setTimeout(again, 400);
+  // 只看整個作答區的大小（不看線索區自己）：線索區寬度是自己算出來的，看它會自己推自己、一直閃
+  if (!box._obs && box.parentElement) box._obs = observeSize(box.parentElement, () => fitCards(box));
+  box._obs?.done();
+}
+
+// 新舊內容只有 class／文字不同時，直接改那些地方就好
+function patchSame(box, html) {
+  const strip = h => h.replace(/ class="[^"]*"/g, '').replace(/>[^<]*</g, '><');
+  if (!box.firstChild || box._html === undefined || strip(box._html) !== strip(html)) { box._html = html; return false; }
+  box._html = html;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  const walk = (a, b) => {
+    if (a.nodeType !== b.nodeType || a.childNodes.length !== b.childNodes.length) return false;
+    if (a.nodeType === 3) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return true; }
+    if (a.nodeType === 1 && a.getAttribute('class') !== b.getAttribute('class')) {
+      // 保留 fitCards 設的大小（style），只換 class
+      if (b.getAttribute('class') == null) a.removeAttribute('class'); else a.setAttribute('class', b.getAttribute('class'));
+    }
+    for (let i = 0; i < a.childNodes.length; i++) if (!walk(a.childNodes[i], b.childNodes[i])) return false;
+    return true;
+  };
+  if (box.childNodes.length !== tmp.childNodes.length) return false;
+  for (let i = 0; i < box.childNodes.length; i++) if (!walk(box.childNodes[i], tmp.childNodes[i])) return false;
+  return true;
 }
 
 // 線索區（部件池／選部首／選字）：直式排列，卡片上的字大約和題目字一樣大，

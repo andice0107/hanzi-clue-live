@@ -90,6 +90,7 @@ app.addEventListener('click', e => {
     if (act === 'roster') return showRosterLite();
     if (act === 'more') { S.moreOpen = !S.moreOpen; render(); return; }
     if (act === 'finish' && !confirm('確定要提早結束嗎？')) return;
+    if ((act === 'allOk' || act === 'allBad') && !confirm(`確定要把全班這一題都打 ${act === 'allOk' ? '✔' : '✖'} 嗎？（之後還是可以一個一個改）`)) return;
     return cmd(act);
   }
   const mk = t.closest('[data-mark]');
