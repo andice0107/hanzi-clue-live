@@ -3,7 +3,7 @@ import { openDb } from './db.js';
 import { $, $$, esc, randomString, shuffle, sha256, showModal, fitStem } from './util.js';
 import { applyTheme, THEMES } from './theme.js';
 import { CLUES, STEMS, normalizeBank, readBankFile, stemHtml, stemSpeech, publicQuestion, numMark } from './bank.js';
-import { loadPartsMap, mergeParts, checkParts, loadStrokes, cardSvg, strokeAnimation } from './strokes.js';
+import { loadPartsMap, mergeParts, checkParts, loadStrokes, cardSvg, strokeAnimation, revealGlyphs } from './strokes.js';
 import { buildClue, clueProblem, revealData } from './clue.js';
 import { autoFold, fitRows, moreHtml, toolbarHtml, gridHtml, paintThumbs, openCollab, closeCollab, collabRefresh, qrSvg, fmtSec, wrongStats } from './console.js';
 import * as TTS from './tts.js';
@@ -533,7 +533,7 @@ function renderStage() {
   fitStem($('.stage-stem .stem'));
   if (review) renderWrong();
   else if (revealed) {
-    S.ani = strokeAnimation($('#bAni'), c.reveal.strokes || []);
+    S.ani = strokeAnimation($('#bAni'), revealGlyphs(c.reveal));
     renderWrong();
   }
 }

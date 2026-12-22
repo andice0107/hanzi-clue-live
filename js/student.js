@@ -3,14 +3,14 @@ import { $, esc, sha256, ID_PATTERN, stripNonAlnum, fitStem, observeSize } from 
 import { buildCells, cellData, paintInkThumb } from './ink.js';
 import { applyTheme } from './theme.js';
 import { stemHtml, fromPublic, numMark, zv } from './bank.js';
-import { cardSvg, strokeAnimation } from './strokes.js';
+import { cardSvg, strokeAnimation, revealGlyphs } from './strokes.js';
 import { checkCode } from './clue.js';
 import { fmtSec, throttleTail } from './console.js';
 
 const app = $('#app');
 const room = new URLSearchParams(location.search).get('r');
 const JOIN_KEY = 'hcl-join';
-const VER = '1222a'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
+const VER = '1222b'; // 版本：顯示在學生畫面右上角，確認平板拿到的是新版
 const S = { db: null, sid: null, hand: 'right', cur: null, meta: {}, pen: null, sel: {}, picks: [], sig: '', cells: null, unsubs: [], ani: null, aniSeen: 0, showSig: '' };
 window.__hcls = S; // 測試用
 
@@ -457,7 +457,7 @@ async function renderReveal() {
     <section class="s-ani"><div id="ani" class="ani-box"></div><div class="ani-btns"><button id="aniSkip">⏭ 略過筆順</button><button id="aniReplay">🔁 再看一次</button></div></section>
     <section class="s-mine"><div class="muted">你寫的字</div><div class="mine-cells">${Array.from({ length: n }, (_, i) => `<div class="mine-cell"><canvas data-i="${i}"></canvas><span class="mk" data-mk="${i}"></span></div>`).join('')}</div></section>`;
   fitStem($('.s-stem .stem'));
-  S.ani = strokeAnimation($('#ani'), r.strokes || []);
+  S.ani = strokeAnimation($('#ani'), revealGlyphs(r));
   S.aniSeen = Math.max(c.ani?.skip || 0, c.ani?.replay || 0);
   $('#aniSkip').onclick = () => S.ani && S.ani.skip();
   $('#aniReplay').onclick = () => S.ani && S.ani.replay();

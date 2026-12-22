@@ -189,6 +189,9 @@ export function pickRadicalDistractors(map, ch, radName, want) {
 // ===== 筆順動畫 =====
 // chars: [[{d,t}...], ...]（每個字一組）。回傳 { skip(), replay(), stop() }
 export function strokeAnimation(container, chars, { onDone = () => {} } = {}) {
+  // 有些字（例如 鎚）沒有教育部筆順資料：傳進來的是字本身，直接用楷書顯示，不播筆順
+  const still = chars.filter(S => typeof S === 'string');
+  chars = chars.filter(S => S && typeof S !== 'string');
   let timers = [];
   const uid = Math.random().toString(36).slice(2, 7);
   const draw = skip => {
@@ -198,8 +201,8 @@ export function strokeAnimation(container, chars, { onDone = () => {} } = {}) {
       ${S.map(s => `<path class="ani-ghost" d="${s.d}"/>`).join('')}
       <defs>${S.map((s, i) => `<clipPath id="c${uid}_${ci}_${i}"><path d="${s.d}"/></clipPath>`).join('')}</defs>
       ${S.map((s, i) => s.t ? `<polyline clip-path="url(#c${uid}_${ci}_${i})" points="${s.t}"/>` : `<path class="ani-fill" d="${s.d}"/>`).join('')}
-    </svg>`).join('');
-    const lines = [...container.querySelectorAll('polyline, .ani-fill')];
+    </svg>`).join('') + still.map(ch => `<svg class="ani" viewBox="0 0 2048 2048"><path class="ani-grid" d="M1024 0V2048M0 1024H2048"/><text class="kai ani-fill" x="1024" y="1510" font-size="1750" text-anchor="middle">${ch}</text></svg>`).join('');
+    const lines = [...container.querySelectorAll('polyline, path.ani-fill')];
     const reduce = false; // 老師要看筆順：就算裝置設定「減少動態效果」也照樣播放
     lines.forEach(l => {
       if (l.tagName === 'path') { l.style.opacity = skip || reduce ? 1 : 0; return; }
@@ -227,3 +230,6 @@ export function strokeAnimation(container, chars, { onDone = () => {} } = {}) {
 export function charSvg(S, cls = '') {
   return `<svg class="${cls}" viewBox="0 0 2048 2048"><path d="${S.map(s => s.d).join('')}"/></svg>`;
 }
+
+// 公布答案用：每個字的筆順，沒有筆順資料的就給字本身
+export const revealGlyphs = r => (r.chars || []).map((ch, i) => (r.strokes || [])[i] || ch);
